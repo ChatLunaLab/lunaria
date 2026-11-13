@@ -35,10 +35,10 @@ The `QSid` of the first face matching `input`, or `null`. Matches, in order: a `
 
 ## Sync
 
-`src/data.json` is a checked-in copy of `lib/data.json` from [koishijs/QFace](https://github.com/koishijs/QFace). Refresh it with:
+`src/data.json` is a checked-in copy of `lib/data.json` from [koishijs/QFace](https://github.com/koishijs/QFace); `src/data.ts` inlines it as a module, so the package runs in browsers and bundlers without `node:fs`. Refresh both with:
 
 ```sh
-yarn sync   # fetches the current table and rewrites src/data.json
+yarn sync   # fetches the current table and rewrites src/data.json and src/data.ts
 yarn test   # builds lib/ and runs the unit tests
 ```
 
