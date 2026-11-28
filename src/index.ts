@@ -1,5 +1,6 @@
 // The table lives in data.json and is synced from github.com/koishijs/QFace by `yarn sync`.
 import { data } from './data.ts'
+import { reactions } from './reactions.ts'
 
 export interface Face {
   /** Face id, the `sid` in a QQ face element. */
@@ -40,4 +41,29 @@ export function getFaceUrl(id: string | number, base = 'https://koishi.js.org/QF
   const item = getFace(id)
   if (!item) return ''
   return `${base}${item.isStatic ? `/static/s${id}.png` : `/gif/s${id}.gif`}`
+}
+
+export interface Reaction {
+  readonly id: string
+  readonly kind: 'qq' | 'emoji'
+  readonly name: string
+  readonly aliases?: readonly string[]
+  readonly pinyin?: readonly string[]
+  readonly glyph?: string
+  readonly assetPath?: string
+}
+
+const reactionById = new Map<string, Reaction>(reactions.map((entry) => [entry.id, entry]))
+
+export { reactions }
+
+export function getReaction(id: string | number): Reaction | undefined {
+  return reactionById.get(String(id))
+}
+
+export function getReactionUrl(id: string | number, base = 'https://koishi.js.org/QFace'): string | undefined {
+  const entry = reactionById.get(String(id))
+  if (entry === undefined || entry.kind !== 'qq') return undefined
+  const root = base.replace(/\/$/, '')
+  return entry.assetPath ? `${root}/${entry.assetPath}` : getFaceUrl(entry.id, root)
 }

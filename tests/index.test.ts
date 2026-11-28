@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { data, findFace, getFace, getFaceUrl } from '../src/index.ts'
+import { data, findFace, getFace, getFaceUrl, getReaction, getReactionUrl, reactions } from '../src/index.ts'
 
 const require = createRequire(import.meta.url)
 const raw: { QSid: string; isStatic?: string }[] = require('../src/data.json')
@@ -44,4 +44,19 @@ test('every url suffix used by getFaceUrl matches the served layout', () => {
     const url = getFaceUrl(face.QSid)
     assert.ok(url.endsWith(face.isStatic ? `/static/s${face.QSid}.png` : `/gif/s${face.QSid}.gif`))
   }
+})
+
+test('reactions catalog includes updated QQNT faces and Unicode emojis', () => {
+  assert.ok(reactions.length >= 160)
+  assert.equal(getReaction(181)?.name, '戳一戳')
+  assert.ok(getReaction(181)?.aliases?.includes('骚扰'))
+  assert.equal(getReaction(200)?.name, '求求')
+  assert.ok(getReaction(200)?.aliases?.includes('拜托'))
+  assert.equal(getReaction(353)?.name, '拜托')
+  assert.equal(getReaction(424)?.name, '续标识')
+  assert.equal(getReaction(10068)?.glyph, '❔')
+  assert.equal(getReaction(128560)?.glyph, '😰')
+  assert.equal(getReaction(128557)?.glyph, '😭')
+  assert.equal(getReactionUrl(424), 'https://koishi.js.org/QFace/assets/qq_emoji/424/png/424.png')
+  assert.equal(getReactionUrl(128557), undefined)
 })

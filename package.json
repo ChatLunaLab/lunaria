@@ -1,6 +1,6 @@
 {
   "name": "@chatluna/qface",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "Tencent QQ system face catalog: ids, names and pinyin shortcuts, with links to the gif or png each face is served as. Maintenance fork of koishijs/QFace",
   "type": "module",
   "license": "MIT",
@@ -29,6 +29,7 @@
       "default": "./lib/index.js"
     },
     "./data.json": "./lib/data.json",
+    "./reactions.json": "./lib/reactions.json",
     "./package.json": "./package.json"
   },
   "files": [
@@ -38,7 +39,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && cp src/data.json lib/data.json",
+    "build": "tsc -p tsconfig.build.json && cp src/data.json lib/data.json && cp src/reactions.json lib/reactions.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "yarn build && node --test tests/*.test.ts",
     "sync": "node scripts/sync.ts",
