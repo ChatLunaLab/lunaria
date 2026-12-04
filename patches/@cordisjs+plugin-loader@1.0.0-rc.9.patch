@@ -11,7 +11,7 @@ index b566f17..56867e9 100644
      legacy?: EntryOptions;
  }
 diff --git a/lib/index.js b/lib/index.js
-index 1e2197d..e2e47b6 100644
+index 1e2197d..2d14d64 100644
 --- a/lib/index.js
 +++ b/lib/index.js
 @@ -465,18 +465,22 @@ var EntryTree = class _EntryTree {
@@ -39,3 +39,16 @@ index 1e2197d..e2e47b6 100644
      return task;
    }
    import(name, getOuterStack) {
+@@ -868,10 +872,10 @@ var Loader = class extends EntryTree {
+     });
+     ctx.on("internal/commit", (fiber, config2) => {
+       if (!fiber.entry || fiber.parent.fiber?.entry === fiber.entry) return;
+-      const unparse = fiber.runtime?.Config?.["simplify"];
++      const schema = fiber.runtime?.Config;
+       const { entry } = fiber;
+       const legacy = { ...entry.options };
+-      entry.options.config = unparse ? unparse(config2) : config2;
++      entry.options.config = typeof schema?.["simplify"] === "function" ? schema["simplify"](config2) : config2;
+       entry.parent.tree.commit({ id: entry.options.id, group: entry.parent, options: entry.options, legacy });
+     });
+     ctx.on("internal/update", function(config2, next) {

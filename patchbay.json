@@ -44,7 +44,7 @@
     {
       "name": "@cordisjs/plugin-loader",
       "version": "1.0.0-rc.9",
-      "description": "Report same-parent sibling reorders to include",
+      "description": "Report same-parent sibling reorders to include, and call simplify on the schema when a fiber update is persisted",
       "fixes": [
         "ChatLunaLab/v2-mirror#446"
       ]
