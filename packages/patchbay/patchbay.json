@@ -1,0 +1,147 @@
+{
+  "patches": [
+    {
+      "name": "@ai-sdk/openai",
+      "version": "4.0.123",
+      "description": "Allow GPT Image GIF output and forward frame options in multipart image edits",
+      "fixes": [
+        "ChatLunaLab/v2-mirror#469"
+      ]
+    },
+    {
+      "name": "@cordisjs/plugin-cli-cordis",
+      "version": "1.0.6",
+      "description": "Stable root include id, launcher include overrides, IPC health pings and a ready message"
+    },
+    {
+      "name": "@cordisjs/plugin-database",
+      "version": "4.2.0",
+      "description": "Prepare tables extended while the driver was still starting; also installed as minato"
+    },
+    {
+      "name": "@cordisjs/plugin-database-sqlite",
+      "version": "5.2.0",
+      "description": "Configure WAL journal mode (configurable via journalMode) and synchronous=FULL on start"
+    },
+    {
+      "name": "@cordisjs/plugin-http",
+      "version": "1.5.2",
+      "description": "Use resolveIntercept, which Cordis 4 renamed from resolveConfig; merge request headers per name, send the global FormData as multipart, and enforce a 5-second WebSocket close deadline",
+      "fixes": [
+        "ChatLunaLab/v2-mirror#140",
+        "ChatLunaLab/v2-mirror#145",
+        "ChatLunaLab/v2-mirror#564"
+      ]
+    },
+    {
+      "name": "@cordisjs/plugin-include",
+      "version": "1.2.0",
+      "description": "Persist same-parent sibling reorders through the include journal",
+      "fixes": [
+        "ChatLunaLab/v2-mirror#446"
+      ]
+    },
+    {
+      "name": "@cordisjs/plugin-loader",
+      "version": "1.0.0-rc.9",
+      "description": "Report same-parent sibling reorders to include, and call simplify on the schema when a fiber update is persisted",
+      "fixes": [
+        "ChatLunaLab/v2-mirror#446"
+      ]
+    },
+    {
+      "name": "@cordisjs/plugin-server",
+      "version": "1.7.0",
+      "description": "Use resolveIntercept, which Cordis 4 renamed from resolveConfig"
+    },
+    {
+      "name": "@cordisjs/unyaml",
+      "version": "3.0.0",
+      "description": "Register the Vite YAML plugin through rolldownOptions instead of the retired esbuildOptions"
+    },
+    {
+      "name": "@koishijs/core",
+      "version": "4.18.11",
+      "description": "Run Koishi on Cordis 4; also installed as koishi. Inject shapes are normalized by the @satorijs/core patch. A group message for a bot that is not the channel's assignee emits attach-unassigned after the user is loaded instead of being dropped. Keeps Koishi 4's synchronous ctx.chain and reuses a host i18n service when provided",
+      "fixes": [
+        "ChatLunaLab/boilerplate#12",
+        "ChatLunaLab/v2-mirror#28",
+        "ChatLunaLab/v2-mirror#111",
+        "ChatLunaLab/v2-mirror#263",
+        "ChatLunaLab/v2-mirror#269"
+      ],
+      "dependencies": {
+        "cordis": "^4.0.0-rc.8"
+      }
+    },
+    {
+      "name": "@satorijs/core",
+      "version": "4.6.1",
+      "description": "Run Satori and its adapters on Cordis 4: { required, optional } inject, ready/dispose events, Koishi 4 service lookups, a Quester-compatible http and a Koa-style server for adapter fibers",
+      "fixes": [
+        "ChatLunaLab/v2-mirror#14",
+        "ChatLunaLab/boilerplate#12",
+        "ChatLunaLab/boilerplate#13"
+      ],
+      "dependencies": {
+        "@cordisjs/plugin-http": "^1.5.1",
+        "cordis": "^4.0.0-rc.8"
+      }
+    },
+    {
+      "name": "@satorijs/adapter-discord",
+      "version": "4.6.3",
+      "description": "Keep literal markup in message text, decode rich embeds as elements, resolve the author of a DM delete, and send native voice only with measured duration and waveform",
+      "fixes": [
+        "ChatLunaLab/v2-mirror#147",
+        "ChatLunaLab/v2-mirror#150",
+        "ChatLunaLab/v2-mirror#158",
+        "ChatLunaLab/v2-mirror#579"
+      ]
+    },
+    {
+      "name": "@satorijs/adapter-qq",
+      "version": "4.14.1",
+      "description": "Decode official QQ group_openid targets, ARK cards, nested chat records and index-only quotes; keep absolute channel image URLs and literal markup in guild text; resolve the C2C upload recipient from the outbound channel; complete group management (member list, batch kick, blacklist, batch mute), real user profiles, command panels and menus with updateCommands sync, join-approval strategies, interaction dispatch by type, per-scene passive windows, webhook Ed25519 seed derivation, and a gated deleteMessage fallback",
+      "fixes": [
+        "ChatLunaLab/v2-mirror#84",
+        "ChatLunaLab/v2-mirror#93",
+        "ChatLunaLab/v2-mirror#134",
+        "ChatLunaLab/v2-mirror#135",
+        "ChatLunaLab/v2-mirror#136",
+        "ChatLunaLab/v2-mirror#139",
+        "ChatLunaLab/v2-mirror#225",
+        "ChatLunaLab/v2-mirror#523"
+      ]
+    },
+    {
+      "name": "@satorijs/adapter-telegram",
+      "version": "4.5.11",
+      "description": "Mention the bot by username, decode contacts, polls, dice, venues and video notes, scope albums and forum topics to their chat, omit missing ids from uploads, and send GIFs and native voice clips separately from media groups",
+      "fixes": [
+        "ChatLunaLab/v2-mirror#146",
+        "ChatLunaLab/v2-mirror#148",
+        "ChatLunaLab/v2-mirror#149",
+        "ChatLunaLab/v2-mirror#151",
+        "ChatLunaLab/v2-mirror#164",
+        "ChatLunaLab/v2-mirror#226",
+        "ChatLunaLab/v2-mirror#469",
+        "ChatLunaLab/v2-mirror#579"
+      ]
+    },
+    {
+      "name": "koishi-plugin-adapter-onebot",
+      "version": "6.9.5",
+      "description": "Import Satori directly and inject http, satori and timer; mark friend_recall as a direct channel like private messages; carry a non-empty group_name as the guild and channel name on group messages; exclude SnowLuma dataline device contacts from getFriendList and omit synthetic q.qlogo.cn avatars for them",
+      "fixes": [
+        "ChatLunaLab/v2-mirror#159",
+        "ChatLunaLab/v2-mirror#294",
+        "ChatLunaLab/v2-mirror#600"
+      ]
+    }
+  ],
+  "aliases": {
+    "koishi": "@koishijs/core",
+    "minato": "@cordisjs/plugin-database"
+  }
+}

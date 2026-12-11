@@ -1,0 +1,54 @@
+diff --git a/lib/config/tree.d.ts b/lib/config/tree.d.ts
+index b566f17..56867e9 100644
+--- a/lib/config/tree.d.ts
++++ b/lib/config/tree.d.ts
+@@ -22,6 +22,7 @@ export interface EntryChange {
+     id: string;
+     group: EntryGroup;
+     from?: EntryGroup;
++    reordered?: boolean;
+     options?: EntryOptions;
+     legacy?: EntryOptions;
+ }
+diff --git a/lib/index.js b/lib/index.js
+index 1e2197d..2d14d64 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -465,18 +465,22 @@ var EntryTree = class _EntryTree {
+     const legacy = { ...entry.options };
+     const issues = validateOptions(Entry.merge({ ...legacy }, options), _EntryTree.sep, true);
+     if (issues.length) throw new EntryValidationError(issues);
++    let reordered = false;
+     if (parent !== void 0) {
+       const target = this.resolveGroup(parent);
++      const previous = source.data.indexOf(entry.options);
+       source.unlink(entry.options);
+       target.data.splice(position ?? Infinity, 0, entry.options);
+       entry.parent = target;
++      reordered = target === source && target.data.indexOf(entry.options) !== previous;
+     }
+-    const task = entry.update(options, false, true);
++    const placementOnly = reordered && !Object.keys(options).length;
++    const task = placementOnly ? void 0 : entry.update(options, false, true);
+     if (entry.parent.tree !== source.tree) {
+       source.tree.commit({ id: legacy.id, group: source, legacy });
+     }
+     const from = entry.parent === source ? void 0 : source;
+-    entry.parent.tree.commit({ id: legacy.id, group: entry.parent, from, options: entry.options, legacy });
++    entry.parent.tree.commit({ id: legacy.id, group: entry.parent, from, reordered, options: entry.options, legacy });
+     return task;
+   }
+   import(name, getOuterStack) {
+@@ -868,10 +872,10 @@ var Loader = class extends EntryTree {
+     });
+     ctx.on("internal/commit", (fiber, config2) => {
+       if (!fiber.entry || fiber.parent.fiber?.entry === fiber.entry) return;
+-      const unparse = fiber.runtime?.Config?.["simplify"];
++      const schema = fiber.runtime?.Config;
+       const { entry } = fiber;
+       const legacy = { ...entry.options };
+-      entry.options.config = unparse ? unparse(config2) : config2;
++      entry.options.config = typeof schema?.["simplify"] === "function" ? schema["simplify"](config2) : config2;
+       entry.parent.tree.commit({ id: entry.options.id, group: entry.parent, options: entry.options, legacy });
+     });
+     ctx.on("internal/update", function(config2, next) {

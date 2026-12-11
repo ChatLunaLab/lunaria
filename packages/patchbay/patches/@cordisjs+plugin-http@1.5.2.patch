@@ -1,0 +1,59 @@
+diff --git a/lib/index.js b/lib/index.js
+index 3acbdff..06e6bd9 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -202,7 +202,9 @@ var Http = class _Http extends Service {
+     });
+   }
+   resolveConfig(init) {
+-    return this[Service.resolveConfig](this.config, init);
++    // Merge headers per name, so a request's own `headers` (undefined or a Headers instance too) layers over the client's.
++    const configs = [this[Service.resolveIntercept](), this.config, init];
++    return Object.assign({}, ...configs, { headers: Object.fromEntries(configs.flatMap((config) => [...new Headers(config?.headers)])) });
+   }
+   resolveURL(url, config, isWebSocket = false) {
+     try {
+@@ -281,7 +283,11 @@ var Http = class _Http extends Service {
+       }
+       const response = await this.ctx.waterfall(this, "http/fetch", url, init, config, () => {
+         this.ctx.logger("http:request").debug("%C %s", method, url.href);
+-        return this.undici.fetch(url, init);
++        // The undici package serializes only its own FormData and would send the global one as "[object FormData]".
++        if (!(init.body instanceof FormData) || init.body instanceof this.undici.FormData) return this.undici.fetch(url, init);
++        const form = new this.undici.FormData();
++        for (const [name, value] of init.body) form.append(name, value);
++        return this.undici.fetch(url, { ...init, body: form });
+       }).catch((cause) => {
+         this.ctx.logger("http:request").debug("%C %s failed: %o", method, url.href, cause);
+         if (_Http.Error.is(cause)) throw cause;
+@@ -333,16 +339,23 @@ var Http = class _Http extends Service {
+       if (!factory) throw new Error(`Cannot resolve proxy agent ${proxyURL}`);
+       init.dispatcher = factory(proxyURL);
+     }
++    let upgraded, timer;
+     const socket = this.ctx.waterfall(this, "http/websocket", url, init, config, () => {
+       this.ctx.logger("http:ws").debug("connect %s", url.href);
+-      return new this.undici.WebSocket(url, init);
+-    });
+-    const dispose = this.ctx.effect(() => {
+-      return () => socket.close(1e3, "context disposed");
+-    }, "new WebSocket()");
+-    socket.addEventListener("close", () => {
+-      dispose();
++      const base = init.dispatcher ?? this.undici.getGlobalDispatcher?.();
++      const capture = (h) => new Proxy(h, { get: (t, p) => { const v = t[p]; return typeof v !== "function" ? v : p === "onRequestUpgrade" || p === "onUpgrade" ? (...a) => (upgraded = a.at(-1), v.apply(t, a)) : v.bind(t); } });
++      return new this.undici.WebSocket(url, base?.dispatch ? { ...init, dispatcher: { dispatch: (o, h) => base.dispatch(o, capture(h)) } } : init);
+     });
++    const close = socket.close?.bind(socket);
++    if (close) socket.close = (...args) => {
++      const res = close(...args);
++      if (!timer && socket.readyState !== 3) (timer = setTimeout(() => {
++        if (socket.readyState !== 3) upgraded?.destroyed === false ? upgraded.destroy() : socket.terminate?.();
++      }, 5e3)).unref?.();
++      return res;
++    };
++    const dispose = this.ctx.effect(() => () => socket.close(1e3, "context disposed"), "new WebSocket()");
++    socket.addEventListener("close", () => { clearTimeout(timer); timer = void 0; dispose(); });
+     return socket;
+   }
+ };
