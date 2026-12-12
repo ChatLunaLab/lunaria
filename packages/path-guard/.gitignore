@@ -1,6 +1,0 @@
-node_modules/
-lib/
-.yarn/*
-!.yarn/releases
-*.tgz
-.DS_Store

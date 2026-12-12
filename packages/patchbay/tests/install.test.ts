@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { before, describe, test } from 'node:test'
 import { ROOT } from '../src/manifest.ts'
 
 // Real installs against the npm registry; `yarn build` must have produced lib/ first.
-const YARN = join(ROOT, '.yarn/releases/yarn-4.18.0.cjs')
+function findYarnRelease(start: string): string {
+  for (let dir = start; ; dir = dirname(dir)) {
+    const releases = join(dir, '.yarn/releases')
+    if (existsSync(releases)) {
+      const file = readdirSync(releases).find((name) => /^yarn-.*\.cjs$/.test(name))
+      if (file) return join(releases, file)
+    }
+    if (dirname(dir) === dir) throw new Error(`Could not locate .yarn/releases from ${start}`)
+  }
+}
+
+const YARN = findYarnRelease(ROOT)
+const YARN_VERSION = /yarn-(.+)\.cjs$/.exec(YARN)?.[1] ?? '4.18.1'
 const env = { ...process.env, CI: '', YARN_ENABLE_IMMUTABLE_INSTALLS: 'false', npm_config_user_agent: '' }
 
 let tarball = ''
@@ -46,7 +58,7 @@ const PATCHBAY = join(ROOT, 'lib/cli.js')
 
 describe('real installs', { timeout: 300_000 }, () => {
   test('yarn', () => {
-    const dir = project('yarn@4.18.0')
+    const dir = project(`yarn@${YARN_VERSION}`)
     writeFileSync(join(dir, '.yarnrc.yml'), `nodeLinker: node-modules\nyarnPath: ${YARN}\n`)
     run(dir, 'node', [PATCHBAY, 'sync'])
     run(dir, 'node', [YARN, 'install'])

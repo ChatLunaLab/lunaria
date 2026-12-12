@@ -13,7 +13,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dingyi222666/yakumo-rolldown.git"
+    "url": "git+https://github.com/ChatLunaLab/lunaria.git",
+    "directory": "packages/yakumo-rolldown"
+  },
+  "bugs": {
+    "url": "https://github.com/ChatLunaLab/lunaria/issues"
   },
   "files": [
     "lib"
@@ -28,6 +32,7 @@
   },
   "scripts": {
     "build": "tsc -b",
+    "typecheck": "tsc --noEmit",
     "clean": "tsc -b --clean",
     "lint": "oxlint",
     "format": "oxfmt"
@@ -44,14 +49,13 @@
     "oxlint": "^1.90.0",
     "rolldown": "^1.2.15",
     "typescript": "^7.0.2",
-    "yakumo": "^3.2.1"
+    "yakumo": "3.2.1"
   },
   "peerDependencies": {
     "rolldown": "*",
     "typescript": "*",
     "yakumo": "^3.2.1"
   },
-  "packageManager": "yarn@4.18.1",
   "cordis": {
     "inject": [
       "yakumo"

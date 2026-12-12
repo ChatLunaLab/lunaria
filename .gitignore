@@ -1,6 +1,8 @@
 node_modules/
 lib/
+*.tsbuildinfo
+*.tgz
 .work/
+.DS_Store
 .yarn/*
 !.yarn/releases
-*.tgz

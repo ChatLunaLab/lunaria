@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "node", "unicorn", "oxc"],
+  "env": { "builtin": true, "node": true },
+  "ignorePatterns": ["lib/", "node_modules/", ".work/", "**/*.js", "**/*.d.ts"],
+  "categories": { "correctness": "error" }
+}
