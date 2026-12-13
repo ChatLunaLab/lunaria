@@ -1,33 +1,31 @@
-# Lunaria
+# [Lunaria](https://github.com/ChatLunaLab/lunaria)
 
-[![GitHub](https://img.shields.io/badge/GitHub-ChatLunaLab%2Flunaria-181717?style=flat-square&logo=github)](https://github.com/ChatLunaLab/lunaria)
-[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/ChatLunaLab/lunaria)
+A collection of shared libraries and build tooling for [ChatLuna](https://github.com/ChatLunaLab/chatluna).
 
-Shared libraries and build tooling for [ChatLuna](https://github.com/ChatLunaLab/chatluna).
-
-> Looking for official ChatLuna plugins, platform adapters, and services? See the sister repository [ChatLunaLab/lunarium](https://github.com/ChatLunaLab/lunarium).
+These packages provide reusable low-level utilities and build plugins that are independent of the main runtime, maintained together in one repository for easier upkeep and reuse.
 
 ## Packages
 
-| Package | Version | Description |
-| --- | --- | --- |
-| [`@chatluna/patchbay`](./packages/patchbay) | [![npm](https://img.shields.io/npm/v/@chatluna/patchbay?style=flat-square)](https://www.npmjs.com/package/@chatluna/patchbay) | Upstream patches for Koishi, Satori, Cordis, and adapters |
-| [`@chatluna/qface`](./packages/qface) | [![npm](https://img.shields.io/npm/v/@chatluna/qface?style=flat-square)](https://www.npmjs.com/package/@chatluna/qface) | QQ face and reaction catalog |
-| [`@chatluna/path-guard`](./packages/path-guard) | [![npm](https://img.shields.io/npm/v/@chatluna/path-guard?style=flat-square)](https://www.npmjs.com/package/@chatluna/path-guard) | Path containment and traversal checks |
-| [`@dingyi222666/yakumo-rolldown`](./packages/yakumo-rolldown) | [![npm](https://img.shields.io/npm/v/@dingyi222666/yakumo-rolldown?style=flat-square)](https://www.npmjs.com/package/@dingyi222666/yakumo-rolldown) | Rolldown bundler plugin for Yakumo |
+- [Patchbay (`@chatluna/patchbay`)](./packages/patchbay) — Upstream patches for Koishi, Satori, Cordis, and adapters
+- [QFace (`@chatluna/qface`)](./packages/qface) — QQ face and reaction catalog
+- [Path Guard (`@chatluna/path-guard`)](./packages/path-guard) — Path containment and traversal checks
+- [Yakumo Rolldown (`@dingyi222666/yakumo-rolldown`)](./packages/yakumo-rolldown) — Rolldown bundler plugin for Yakumo
 
-## Development
+## History
 
-Each package keeps its own build, test, and publish settings; commit history from the original repositories is preserved.
+The packages here were originally developed in separate repositories or extracted from [ChatLuna](https://github.com/ChatLunaLab/chatluna) and merged into Lunaria with their original commit history preserved.
 
-```sh
-yarn install
-yarn lint && yarn typecheck && yarn build && yarn verify && yarn test
-
-# Run a script in a single workspace
-yarn workspace @chatluna/patchbay refresh edit <pkg>
-```
+For official plugins, platform adapters, and services, see [Lunarium](https://github.com/ChatLunaLab/lunarium).
 
 ## License
 
-MIT
+Released under the MIT license.
+
+```
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
