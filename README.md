@@ -3,7 +3,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-ChatLunaLab%2Flunaria-181717?style=flat-square&logo=github)](https://github.com/ChatLunaLab/lunaria)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/ChatLunaLab/lunaria)
 
-Standalone MIT libraries and build tooling monorepo for [ChatLuna](https://github.com/ChatLunaLab/chatluna).
+Shared libraries and build tooling for [ChatLuna](https://github.com/ChatLunaLab/chatluna).
 
 > Looking for official ChatLuna plugins, platform adapters, and services? See the sister repository [ChatLunaLab/lunarium](https://github.com/ChatLunaLab/lunarium).
 

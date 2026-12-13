@@ -25,5 +25,5 @@
     "typescript": "7.0.2",
     "yakumo": "^5.1.0"
   },
-  "description": "Standalone MIT libraries and build tooling monorepo for ChatLuna."
+  "description": "Shared libraries and build tooling for ChatLuna."
 }
