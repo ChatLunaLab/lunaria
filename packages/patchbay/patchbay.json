@@ -91,12 +91,14 @@
     {
       "name": "@satorijs/adapter-discord",
       "version": "4.6.3",
-      "description": "Keep literal markup in message text, decode rich embeds as elements, resolve the author of a DM delete, and send native voice only with measured duration and waveform",
+      "description": "Keep literal markup in message text, decode rich embeds as elements, prefer proxy_url for embed media, resolve the author of a DM delete, render editMessage through DiscordMessageEncoder, and send native voice only with measured duration and waveform",
       "fixes": [
         "ChatLunaLab/v2-mirror#147",
         "ChatLunaLab/v2-mirror#150",
         "ChatLunaLab/v2-mirror#158",
-        "ChatLunaLab/v2-mirror#579"
+        "ChatLunaLab/v2-mirror#579",
+        "ChatLunaLab/v2-mirror#854",
+        "ChatLunaLab/v2-mirror#855"
       ]
     },
     {
@@ -117,7 +119,7 @@
     {
       "name": "@satorijs/adapter-telegram",
       "version": "4.5.11",
-      "description": "Mention the bot by username, decode contacts, polls, dice, venues and video notes, scope albums and forum topics to their chat, omit missing ids from uploads, and send GIFs and native voice clips separately from media groups",
+      "description": "Mention the bot by username, decode contacts, polls, dice, venues and video notes, scope albums and forum topics to their chat, omit missing ids from uploads, send GIFs and native voice clips separately from media groups, avoid leaking bot tokens in unproxied avatars, render editMessage through TelegramMessageEncoder, guard oversized getFile failures and polling rejections, require offset 0 for bot_command entities, and escape outbound mention HTML",
       "fixes": [
         "ChatLunaLab/v2-mirror#146",
         "ChatLunaLab/v2-mirror#148",
@@ -126,7 +128,12 @@
         "ChatLunaLab/v2-mirror#164",
         "ChatLunaLab/v2-mirror#226",
         "ChatLunaLab/v2-mirror#469",
-        "ChatLunaLab/v2-mirror#579"
+        "ChatLunaLab/v2-mirror#579",
+        "ChatLunaLab/v2-mirror#853",
+        "ChatLunaLab/v2-mirror#855",
+        "ChatLunaLab/v2-mirror#857",
+        "ChatLunaLab/v2-mirror#859",
+        "ChatLunaLab/v2-mirror#860"
       ]
     },
     {

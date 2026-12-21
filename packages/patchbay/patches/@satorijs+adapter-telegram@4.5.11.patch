@@ -1,7 +1,16 @@
 diff --git a/lib/index.cjs b/lib/index.cjs
-index 01364de..2beba3b 100644
+index 01364de..f39b056 100644
 --- a/lib/index.cjs
 +++ b/lib/index.cjs
+@@ -224,7 +224,7 @@ async function handleUpdate(update, bot) {
+   const session = bot.session();
+   session.setInternal("telegram", update);
+   const message = update.message || update.edited_message || update.channel_post || update.edited_channel_post;
+-  const isBotCommand = update.message && update.message.entities?.[0].type === "bot_command";
++  const isBotCommand = update.message && update.message.entities?.[0]?.type === "bot_command" && update.message.entities[0].offset === 0;
+   const code = message?.from?.language_code;
+   if (code) {
+     if (code === "zh-hans") {
 @@ -244,10 +244,11 @@ async function handleUpdate(update, bot) {
      session.content = command + session.content.slice(group.length);
    } else if (message) {
@@ -49,7 +58,15 @@ index 01364de..2beba3b 100644
          if (url) ele = (0, import_core.h)("a", { href: url }, ele);
          if (user) ele = (0, import_core.h)("at", { id: user.id, name: user.username }, ele);
          if (content === "\n") ele = (0, import_core.h)("br");
-@@ -394,7 +395,15 @@ async function decodeMessage(bot, data, message, payload = message) {
+@@ -387,17 +388,25 @@ async function decodeMessage(bot, data, message, payload = message) {
+     segments.push((0, import_core.h)("text", { content: " " }));
+   }
+   const addResource = /* @__PURE__ */ __name(async (type, data2) => {
+-    const attrs = await bot.$getFileFromId(data2.file_id);
++    const attrs = (await bot.$getFileFromId(data2.file_id)) ?? {};
+     if (data2["file_name"]) {
+       attrs.filename = data2["file_name"];
+     }
      segments.push((0, import_core.h)(type, attrs));
    }, "addResource");
    if (data.location) {
@@ -65,7 +82,11 @@ index 01364de..2beba3b 100644
 +    segments.push((0, import_core.h)("telegram:dice", { emoji: data.dice.emoji, value: data.dice.value }));
    } else if (data.photo) {
      const photo = data.photo.sort((s1, s2) => s2.file_size - s1.file_size)[0];
-     segments.push((0, import_core.h)("img", await bot.$getFileFromId(photo.file_id)));
+-    segments.push((0, import_core.h)("img", await bot.$getFileFromId(photo.file_id)));
++    segments.push((0, import_core.h)("img", (await bot.$getFileFromId(photo.file_id)) ?? {}));
+   } else if (data.sticker) {
+     try {
+       const file = await bot.internal.getFile({ file_id: data.sticker.file_id });
 @@ -419,6 +428,8 @@ async function decodeMessage(bot, data, message, payload = message) {
      await addResource("img", data.animation);
    } else if (data.video) {
@@ -84,22 +105,23 @@ index 01364de..2beba3b 100644
        type: import_core.Universal.Channel.Type.TEXT
      };
    }
-@@ -461,9 +472,12 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
+@@ -461,9 +472,13 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
    mode = "default";
    rows = [];
    async prepare() {
 -    const chat_id = this.session.guildId || this.channelId;
++    const guildId = this.session?.guildId;
 +    const [chat, thread] = this.channelId.split(":");
-+    const chat_id = thread ? chat : this.session.guildId || this.channelId;
++    const chat_id = thread ? chat : guildId || this.channelId;
      this.payload = { chat_id, parse_mode: "html", caption: "" };
 -    if (this.session.guildId && this.channelId !== this.session.guildId) {
 +    if (thread) {
 +      this.payload.message_thread_id = +thread;
-+    } else if (this.session.guildId && this.channelId !== this.session.guildId) {
++    } else if (guildId && this.channelId !== guildId) {
        this.payload.message_thread_id = +this.channelId;
      }
    }
-@@ -479,7 +493,7 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
+@@ -479,7 +494,7 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
      if (this.payload.caption || this.asset.length > 0) {
        this.trimButtons();
        if (this.asset.length > 0) {
@@ -108,7 +130,7 @@ index 01364de..2beba3b 100644
          const typeMap = {
            img: "photo",
            image: "photo",
-@@ -490,14 +504,49 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
+@@ -490,14 +505,49 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
          let i = 0;
          for (const element of this.asset) {
            const { filename, data, type: mime } = await this.bot.ctx.http.file(element.attrs.src || element.attrs.url, element.attrs);
@@ -130,12 +152,12 @@ index 01364de..2beba3b 100644
 +          };
 +          if (!files || type === "animation" || type === "voice" || files[0].type === "animation" || files[0].type === "voice") batches.push([file]);
 +          else files.push(file);
-+        }
+         }
 +        for (const files of batches) {
 +          await this.sendBatch(files);
 +          this.payload.caption = "";
 +          this.rows = [];
-         }
++        }
 +        delete this.payload.reply_to_message_id;
 +        this.asset = [];
 +      } else {
@@ -161,7 +183,7 @@ index 01364de..2beba3b 100644
          const inputFiles = [];
          for (const { filename, type, element } of files) {
            const media = "attach://" + filename;
-@@ -518,7 +567,7 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
+@@ -518,7 +568,7 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
              media: JSON.stringify(inputFiles)
            };
            for (const key in data) {
@@ -170,7 +192,7 @@ index 01364de..2beba3b 100644
            }
            for (const { filename, data: data2, mime } of files) {
              form.append(filename, new Blob([data2], { type: mime }), filename);
-@@ -540,18 +589,11 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
+@@ -540,18 +590,11 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
                }
              });
              await this.addResult(result2);
@@ -190,7 +212,7 @@ index 01364de..2beba3b 100644
              ["video", ["sendVideo", "video"]],
              ["animation", ["sendAnimation", "animation"]],
              ["image", ["sendPhoto", "photo"]],
-@@ -564,36 +606,15 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
+@@ -564,36 +607,15 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
            formData.append("chat_id", this.payload.chat_id);
            formData.append("caption", this.payload.caption);
            formData.append("parse_mode", this.payload.parse_mode);
@@ -230,16 +252,29 @@ index 01364de..2beba3b 100644
    }
    decodeButton(attrs, label) {
      if (attrs.type === "link") {
-@@ -650,7 +671,7 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
+@@ -648,9 +670,10 @@ var TelegramMessageEncoder = class extends import_core2.MessageEncoder {
+       this.payload.caption += `<pre><code${lang ? ` class="language-${lang}"` : ""}>${children.toString()}</code></pre>`;
+     } else if (type === "at") {
        if (attrs.id) {
-         this.payload.caption += `<a href="tg://user?id=${attrs.id}">@${attrs.name || attrs.id}</a>`;
+-        this.payload.caption += `<a href="tg://user?id=${attrs.id}">@${attrs.name || attrs.id}</a>`;
++        const mention = import_core2.h.escape(`@${attrs.name || attrs.id}`);
++        this.payload.caption += `<a href="tg://user?id=${encodeURIComponent(String(attrs.id))}">${mention}</a>`;
        }
 -    } else if (["img", "image", "audio", "video", "file"].includes(type)) {
 +    } else if (["img", "image", "audio", "voice", "video", "file"].includes(type)) {
        this.asset.push(element);
      } else if (type === "figure") {
        await this.flush();
-@@ -874,10 +895,12 @@ var TelegramBot = class _TelegramBot extends import_core5.Bot {
+@@ -773,7 +796,7 @@ var HttpPolling = class extends import_core4.Adapter {
+           _initial = false;
+           for (const e of updates) {
+             this.offset = Math.max(this.offset, e.update_id);
+-            handleUpdate(e, bot);
++            handleUpdate(e, bot).catch((err) => bot.logger.warn("failed to handle update: %s", err));
+           }
+           this.timeout = setTimeout(polling, 0);
+         } catch (e) {
+@@ -874,17 +897,23 @@ var TelegramBot = class _TelegramBot extends import_core5.Bot {
      this.online();
    }
    async deleteMessage(chat_id, message_id) {
@@ -252,8 +287,103 @@ index 01364de..2beba3b 100644
      message_id = +message_id;
      const payload = {
        chat_id,
+       message_id,
+       parse_mode: "html"
+     };
+-    payload.text = import_core5.h.normalize(content).join("");
++    const encoder = new TelegramMessageEncoder(this, chat_id);
++    encoder.flush = async () => {};
++    await encoder.prepare();
++    await encoder.render(import_core5.h.normalize(content));
++    payload.text = encoder.payload.caption;
+     await this.internal.editMessageText(payload);
+   }
+   static adaptGroup(data) {
+@@ -961,24 +990,20 @@ var TelegramBot = class _TelegramBot extends import_core5.Bot {
+     return { ...extra, src: base64 };
+   }
+   async setAvatarUrl(user) {
++    if (!this.server) return;
+     const { photos: [avatar] } = await this.internal.getUserProfilePhotos({ user_id: +user.id });
+     if (!avatar) return;
+     const { file_id } = avatar[avatar.length - 1];
+     const file = await this.internal.getFile({ file_id });
+-    if (this.server) {
+-      user.avatar = `${this.server}/${file.file_path}`;
+-    } else {
+-      const { endpoint } = this.file.config;
+-      user.avatar = `${endpoint}/${file.file_path}`;
+-    }
++    user.avatar = `${this.server}/${file.file_path}`;
+   }
+   async getUser(userId, guildId) {
+     const data = await this.internal.getChat({ chat_id: userId });
+     if (!data.photo?.big_file_id && !data.photo?.small_file_id) return decodeUser(data);
+-    const { src } = await this.$getFileFromId(data.photo?.big_file_id || data.photo?.small_file_id);
++    const file = await this.$getFileFromId(data.photo?.big_file_id || data.photo?.small_file_id);
+     return {
+       ...decodeUser(data),
+-      avatar: src
++      avatar: file?.src
+     };
+   }
+   async createDirectChannel(id) {
+diff --git a/src/bot.ts b/src/bot.ts
+index 33622a7..267631b 100644
+--- a/src/bot.ts
++++ b/src/bot.ts
+@@ -78,13 +78,18 @@ export class TelegramBot<C extends Context = Context, T extends TelegramBot.Conf
+   }
+ 
+   async editMessage(chat_id: string, message_id: string | number, content: h.Fragment): Promise<void> {
++    chat_id = chat_id.split(':')[0]
+     message_id = +message_id
+     const payload: Telegram.EditMessageTextPayload = {
+       chat_id,
+       message_id,
+       parse_mode: 'html',
+     }
+-    payload.text = h.normalize(content).join('')
++    const encoder = new TelegramMessageEncoder(this, chat_id)
++    encoder.flush = async () => {}
++    await encoder.prepare()
++    await encoder.render(h.normalize(content))
++    payload.text = encoder['payload'].caption
+     await this.internal.editMessageText(payload)
+   }
+ 
+@@ -173,25 +178,21 @@ export class TelegramBot<C extends Context = Context, T extends TelegramBot.Conf
+   }
+ 
+   private async setAvatarUrl(user: Universal.User) {
++    if (!this.server) return
+     const { photos: [avatar] } = await this.internal.getUserProfilePhotos({ user_id: +user.id })
+     if (!avatar) return
+     const { file_id } = avatar[avatar.length - 1]
+     const file = await this.internal.getFile({ file_id })
+-    if (this.server) {
+-      user.avatar = `${this.server}/${file.file_path}`
+-    } else {
+-      const { endpoint } = this.file.config
+-      user.avatar = `${endpoint}/${file.file_path}`
+-    }
++    user.avatar = `${this.server}/${file.file_path}`
+   }
+ 
+   async getUser(userId: string, guildId?: string) {
+     const data = await this.internal.getChat({ chat_id: userId })
+     if (!data.photo?.big_file_id && !data.photo?.small_file_id) return decodeUser(data)
+-    const { src } = await this.$getFileFromId(data.photo?.big_file_id || data.photo?.small_file_id)
++    const file = await this.$getFileFromId(data.photo?.big_file_id || data.photo?.small_file_id)
+     return {
+       ...decodeUser(data),
+-      avatar: src,
++      avatar: file?.src,
+     }
+   }
+ 
 diff --git a/src/message.ts b/src/message.ts
-index 1d41526..7ecbf72 100644
+index 1d41526..9caf578 100644
 --- a/src/message.ts
 +++ b/src/message.ts
 @@ -4,6 +4,14 @@ import * as Telegram from './utils'
@@ -271,7 +401,20 @@ index 1d41526..7ecbf72 100644
  const supportedElements = ['b', 'strong', 'i', 'em', 'u', 'ins', 's', 'del', 'a']
  
  export class TelegramMessageEncoder<C extends Context = Context> extends MessageEncoder<C, TelegramBot<C>> {
-@@ -34,13 +42,7 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
+@@ -13,9 +21,10 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
+   private rows: Telegram.InlineKeyboardButton[][] = []
+ 
+   async prepare() {
+-    const chat_id = this.session.guildId || this.channelId
++    const guildId = this.session?.guildId
++    const chat_id = guildId || this.channelId
+     this.payload = { chat_id, parse_mode: 'html', caption: '' }
+-    if (this.session.guildId && this.channelId !== this.session.guildId) {
++    if (guildId && this.channelId !== guildId) {
+       this.payload.message_thread_id = +this.channelId
+     }
+   }
+@@ -34,13 +43,7 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
        this.trimButtons()
  
        if (this.asset.length > 0) {
@@ -286,7 +429,7 @@ index 1d41526..7ecbf72 100644
  
          const typeMap = {
            img: 'photo',
-@@ -53,15 +55,51 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
+@@ -53,15 +56,51 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
          let i = 0
          for (const element of this.asset) {
            const { filename, data, type: mime } = await this.bot.ctx.http.file(element.attrs.src || element.attrs.url, element.attrs)
@@ -341,7 +484,7 @@ index 1d41526..7ecbf72 100644
          // Array of InputMediaAudio, InputMediaDocument, InputMediaPhoto and InputMediaVideo
          const inputFiles: Telegram.InputFile[] = []
  
-@@ -87,7 +125,7 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
+@@ -87,7 +126,7 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
              media: JSON.stringify(inputFiles),
            }
            for (const key in data) {
@@ -350,7 +493,7 @@ index 1d41526..7ecbf72 100644
            }
  
            for (const { filename, data, mime } of files) {
-@@ -113,19 +151,12 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
+@@ -113,19 +152,12 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
              })
  
              await this.addResult(result2)
@@ -371,7 +514,7 @@ index 1d41526..7ecbf72 100644
              ['video', ['sendVideo', 'video']],
              ['animation', ['sendAnimation', 'animation']],
              ['image', ['sendPhoto', 'photo']],
-@@ -139,8 +170,9 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
+@@ -139,8 +171,9 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
            formData.append('chat_id', this.payload.chat_id)
            formData.append('caption', this.payload.caption)
            formData.append('parse_mode', this.payload.parse_mode)
@@ -383,7 +526,7 @@ index 1d41526..7ecbf72 100644
            formData.append('has_spoiler', files[0].element.attrs.spoiler ? 'true' : 'false')
            formData.append(dataKey, 'attach://' + files[0].filename)
            formData.append(files[0].filename, new Blob([files[0].data], { type: files[0].mime }), files[0].filename)
-@@ -148,29 +180,7 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
+@@ -148,29 +181,7 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
            // @ts-ignore
            const result = await this.bot.internal[method](formData)
            await this.addResult(result)
@@ -413,12 +556,60 @@ index 1d41526..7ecbf72 100644
    }
  
    decodeButton(attrs: Dict, label: string): Telegram.InlineKeyboardButton {
-@@ -231,7 +241,7 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
+@@ -229,9 +240,10 @@ export class TelegramMessageEncoder<C extends Context = Context> extends Message
+       this.payload.caption += `<pre><code${lang ? ` class="language-${lang}"` : ''}>${children.toString()}</code></pre>`
+     } else if (type === 'at') {
        if (attrs.id) {
-         this.payload.caption += `<a href="tg://user?id=${attrs.id}">@${attrs.name || attrs.id}</a>`
+-        this.payload.caption += `<a href="tg://user?id=${attrs.id}">@${attrs.name || attrs.id}</a>`
++        const mention = h.escape(`@${attrs.name || attrs.id}`)
++        this.payload.caption += `<a href="tg://user?id=${encodeURIComponent(String(attrs.id))}">${mention}</a>`
        }
 -    } else if (['img', 'image', 'audio', 'video', 'file'].includes(type)) {
 +    } else if (['img', 'image', 'audio', 'voice', 'video', 'file'].includes(type)) {
        this.asset.push(element)
      } else if (type === 'figure') {
        await this.flush()
+diff --git a/src/polling.ts b/src/polling.ts
+index f7b45ba..34d3a46 100644
+--- a/src/polling.ts
++++ b/src/polling.ts
+@@ -41,7 +41,7 @@ export class HttpPolling<C extends Context = Context> extends Adapter<C, Telegra
+ 
+           for (const e of updates) {
+             this.offset = Math.max(this.offset, e.update_id)
+-            handleUpdate(e, bot)
++            handleUpdate(e, bot).catch((err) => bot.logger.warn('failed to handle update: %s', err))
+           }
+           this.timeout = setTimeout(polling, 0)
+         } catch (e) {
+diff --git a/src/utils.ts b/src/utils.ts
+index dd610ea..e66616d 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -37,7 +37,7 @@ export async function handleUpdate(update: Telegram.Update, bot: TelegramBot) {
+   session.setInternal('telegram', update)
+ 
+   const message = update.message || update.edited_message || update.channel_post || update.edited_channel_post
+-  const isBotCommand = update.message && update.message.entities?.[0].type === 'bot_command'
++  const isBotCommand = update.message && update.message.entities?.[0]?.type === 'bot_command' && update.message.entities[0].offset === 0
+   const code = message?.from?.language_code
+   if (code) {
+     if (code === 'zh-hans') {
+@@ -231,7 +231,7 @@ export async function decodeMessage(
+   }
+ 
+   const addResource = async (type: string, data: Telegram.Animation | Telegram.Video | Telegram.Document | Telegram.Voice) => {
+-    const attrs: Dict<string> = await bot.$getFileFromId(data.file_id)
++    const attrs: Dict<string> = (await bot.$getFileFromId(data.file_id)) ?? {}
+     if (data['file_name']) {
+       attrs.filename = data['file_name']
+     }
+@@ -242,7 +242,7 @@ export async function decodeMessage(
+     segments.push(h('location', { lat: data.location.latitude, lon: data.location.longitude }))
+   } else if (data.photo) {
+     const photo = data.photo.sort((s1, s2) => s2.file_size - s1.file_size)[0]
+-    segments.push(h('img', await bot.$getFileFromId(photo.file_id)))
++    segments.push(h('img', (await bot.$getFileFromId(photo.file_id)) ?? {}))
+   } else if (data.sticker) {
+     // TODO: Convert tgs to gif
+     // https://github.com/ed-asriyan/tgs-to-gif

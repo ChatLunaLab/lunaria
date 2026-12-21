@@ -1,5 +1,5 @@
 diff --git a/lib/index.cjs b/lib/index.cjs
-index c3cecb6..39df73d 100644
+index c3cecb6..a55206e 100644
 --- a/lib/index.cjs
 +++ b/lib/index.cjs
 @@ -1259,22 +1259,30 @@ async function decodeMessage(bot, data, message, payload = message, details = tr
@@ -47,7 +47,7 @@ index c3cecb6..39df73d 100644
    }
    if (data.sticker_items) {
      message.content += data.sticker_items.map((s) => (0, import_core2.h)("sticker", {
-@@ -1327,6 +1335,16 @@ async function decodeMessage(bot, data, message, payload = message, details = tr
+@@ -1327,14 +1335,24 @@ async function decodeMessage(bot, data, message, payload = message, details = tr
      }).join("");
    }
    for (const embed of data.embeds) {
@@ -62,8 +62,19 @@ index c3cecb6..39df73d 100644
 +      }, (embed.fields ?? []).map((field) => (0, import_core2.h)("field", { name: field.name, value: field.value, inline: field.inline })));
 +    }
      if (embed.image) {
-       message.content += (0, import_core2.h)("img", { src: embed.image.url, proxy_url: embed.image.proxy_url });
+-      message.content += (0, import_core2.h)("img", { src: embed.image.url, proxy_url: embed.image.proxy_url });
++      message.content += (0, import_core2.h)("img", { src: embed.image.proxy_url || embed.image.url, proxy_url: embed.image.proxy_url });
      }
+     if (embed.thumbnail) {
+-      message.content += (0, import_core2.h)("img", { src: embed.thumbnail.url, proxy_url: embed.thumbnail.proxy_url });
++      message.content += (0, import_core2.h)("img", { src: embed.thumbnail.proxy_url || embed.thumbnail.url, proxy_url: embed.thumbnail.proxy_url });
+     }
+     if (embed.video) {
+-      message.content += (0, import_core2.h)("video", { src: embed.video.url, proxy_url: embed.video.proxy_url });
++      message.content += (0, import_core2.h)("video", { src: embed.video.proxy_url || embed.video.url, proxy_url: embed.video.proxy_url });
+     }
+   }
+   message.elements = import_core2.h.parse(message.content);
 @@ -1409,6 +1427,14 @@ async function adaptSession(bot, input) {
      session.messageId = input.d.id;
      session.channelId = input.d.channel_id;
@@ -110,6 +121,44 @@ index c3cecb6..39df73d 100644
        });
        this.buffer = "";
      } else if (type === "author") {
+@@ -2238,11 +2264,15 @@ var DiscordBot = class extends import_core5.Bot {
+   }
+   async editMessage(channelId, messageId, content) {
+     const elements = import_core5.h.normalize(content);
+-    content = elements.toString();
+     const image = elements.find((v) => v.type === "img" || v.type === "image");
+     if (image) {
+       throw new Error("You can't include embed object(s) while editing message.");
+     }
++    const encoder = new DiscordMessageEncoder(this, channelId);
++    encoder.flush = async () => {};
++    await encoder.prepare();
++    await encoder.render(elements);
++    content = encoder.buffer.trim();
+     await this.internal.editMessage(channelId, messageId, {
+       content
+     });
+diff --git a/src/bot.ts b/src/bot.ts
+index a55ab38..71678e4 100644
+--- a/src/bot.ts
++++ b/src/bot.ts
+@@ -71,11 +71,15 @@ export class DiscordBot<C extends Context = Context> extends Bot<C, DiscordBot.C
+ 
+   async editMessage(channelId: string, messageId: string, content: Fragment) {
+     const elements = h.normalize(content)
+-    content = elements.toString()
+     const image = elements.find(v => v.type === 'img' || v.type === 'image')
+     if (image) {
+       throw new Error("You can't include embed object(s) while editing message.")
+     }
++    const encoder = new DiscordMessageEncoder(this, channelId)
++    encoder.flush = async () => {}
++    await encoder.prepare()
++    await encoder.render(elements)
++    content = encoder['buffer'].trim()
+     await this.internal.editMessage(channelId, messageId, {
+       content,
+     })
 diff --git a/src/message.ts b/src/message.ts
 index a6d28cf..e08ea7e 100644
 --- a/src/message.ts
@@ -144,3 +193,24 @@ index a6d28cf..e08ea7e 100644
        })
        this.buffer = ''
      } else if (type === 'author') {
+diff --git a/src/utils.ts b/src/utils.ts
+index 4074458..5ee0521 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -151,13 +151,13 @@ export async function decodeMessage<C extends Context = Context>(
+     // not using embed types
+     // https://discord.com/developers/docs/resources/channel#embed-object-embed-types
+     if (embed.image) {
+-      message.content += h('img', { src: embed.image.url, proxy_url: embed.image.proxy_url })
++      message.content += h('img', { src: embed.image.proxy_url || embed.image.url, proxy_url: embed.image.proxy_url })
+     }
+     if (embed.thumbnail) {
+-      message.content += h('img', { src: embed.thumbnail.url, proxy_url: embed.thumbnail.proxy_url })
++      message.content += h('img', { src: embed.thumbnail.proxy_url || embed.thumbnail.url, proxy_url: embed.thumbnail.proxy_url })
+     }
+     if (embed.video) {
+-      message.content += h('video', { src: embed.video.url, proxy_url: embed.video.proxy_url })
++      message.content += h('video', { src: embed.video.proxy_url || embed.video.url, proxy_url: embed.video.proxy_url })
+     }
+   }
+   message.elements = h.parse(message.content)
