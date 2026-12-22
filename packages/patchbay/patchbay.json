@@ -91,14 +91,15 @@
     {
       "name": "@satorijs/adapter-discord",
       "version": "4.6.3",
-      "description": "Keep literal markup in message text, decode rich embeds as elements, prefer proxy_url for embed media, resolve the author of a DM delete, render editMessage through DiscordMessageEncoder, and send native voice only with measured duration and waveform",
+      "description": "Keep literal markup in message text, decode rich embeds as elements, prefer proxy_url for embed media, resolve the author of a DM delete, render editMessage through DiscordMessageEncoder, send native voice only with measured duration and waveform, and decode inline referenced_message or same-page reply quotes in getMessageList",
       "fixes": [
         "ChatLunaLab/v2-mirror#147",
         "ChatLunaLab/v2-mirror#150",
         "ChatLunaLab/v2-mirror#158",
         "ChatLunaLab/v2-mirror#579",
         "ChatLunaLab/v2-mirror#854",
-        "ChatLunaLab/v2-mirror#855"
+        "ChatLunaLab/v2-mirror#855",
+        "ChatLunaLab/v2-mirror#937"
       ]
     },
     {

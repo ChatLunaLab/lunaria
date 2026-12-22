@@ -1,5 +1,5 @@
 diff --git a/lib/index.cjs b/lib/index.cjs
-index c3cecb6..a55206e 100644
+index c3cecb6..fa130d9 100644
 --- a/lib/index.cjs
 +++ b/lib/index.cjs
 @@ -1259,22 +1259,30 @@ async function decodeMessage(bot, data, message, payload = message, details = tr
@@ -15,7 +15,7 @@ index c3cecb6..a55206e 100644
 +      last = match.index + match[0].length;
 +      const [token, kind, userId, animated, name, emojiId, channelId] = match;
 +      if (userId) {
-+        if (kind === "&" || data.mention_roles.includes(userId)) {
++        if (kind === "&" || data.mention_roles?.includes(userId)) {
 +          message.content += (0, import_core2.h)("at", { role: userId });
 +        } else {
 +          const user = data.mentions?.find((u) => u.id === userId);
@@ -47,10 +47,12 @@ index c3cecb6..a55206e 100644
    }
    if (data.sticker_items) {
      message.content += data.sticker_items.map((s) => (0, import_core2.h)("sticker", {
-@@ -1327,14 +1335,24 @@ async function decodeMessage(bot, data, message, payload = message, details = tr
+@@ -1326,31 +1334,45 @@ async function decodeMessage(bot, data, message, payload = message, details = tr
+       }
      }).join("");
    }
-   for (const embed of data.embeds) {
+-  for (const embed of data.embeds) {
++  for (const embed of data.embeds ?? []) {
 +    if (embed.title || embed.description || embed.fields?.length || embed.author?.name || embed.footer?.text) {
 +      message.content += (0, import_core2.h)("discord:embed", {
 +        type: embed.type,
@@ -75,7 +77,40 @@ index c3cecb6..a55206e 100644
      }
    }
    message.elements = import_core2.h.parse(message.content);
-@@ -1409,6 +1427,14 @@ async function adaptSession(bot, input) {
+-  if (details && data.type === Message2.Type.REPLY) {
+-    const { message_id, channel_id, guild_id } = data.message_reference;
+-    try {
+-      message.quote = await bot.getMessage(channel_id, message_id, false);
+-    } catch (e) {
+-      bot.logger.warn("failed to fetch quote message, channelId: %s, messageId: %s", data.channel_id, data.id);
+-      bot.logger.warn(e);
+-      message.quote = {
+-        id: message_id,
+-        // @ts-expect-error
+-        channel: { id: channel_id },
+-        guild: { id: guild_id }
+-      };
++  if (data.type === Message2.Type.REPLY) {
++    if (data.referenced_message) {
++      message.quote = await decodeMessage(bot, { ...data.referenced_message, referenced_message: null }, {}, void 0, false);
++    } else if (details && data.message_reference) {
++      const { message_id, channel_id, guild_id } = data.message_reference;
++      try {
++        message.quote = await bot.getMessage(channel_id, message_id, false);
++      } catch (e) {
++        bot.logger.warn("failed to fetch quote message, channelId: %s, messageId: %s", data.channel_id, data.id);
++        bot.logger.warn(e);
++        message.quote = {
++          id: message_id,
++          // @ts-expect-error
++          channel: { id: channel_id },
++          guild: { id: guild_id }
++        };
++      }
+     }
+   }
+   message.createdAt = new Date(data.timestamp).valueOf();
+@@ -1409,6 +1431,14 @@ async function adaptSession(bot, input) {
      session.messageId = input.d.id;
      session.channelId = input.d.channel_id;
      setupMessageGuildId(session, input.d.guild_id);
@@ -90,7 +125,7 @@ index c3cecb6..a55206e 100644
    } else if (input.t === "MESSAGE_REACTION_ADD") {
      session.type = "reaction-added";
      setupReaction(session, input.d);
-@@ -1932,20 +1958,20 @@ var DiscordMessageEncoder = class extends import_core3.MessageEncoder {
+@@ -1932,20 +1962,20 @@ var DiscordMessageEncoder = class extends import_core3.MessageEncoder {
          ...this.addition,
          embeds: [{ ...attrs }]
        });
@@ -121,7 +156,7 @@ index c3cecb6..a55206e 100644
        });
        this.buffer = "";
      } else if (type === "author") {
-@@ -2238,11 +2264,15 @@ var DiscordBot = class extends import_core5.Bot {
+@@ -2238,11 +2268,15 @@ var DiscordBot = class extends import_core5.Bot {
    }
    async editMessage(channelId, messageId, content) {
      const elements = import_core5.h.normalize(content);
@@ -138,8 +173,36 @@ index c3cecb6..a55206e 100644
      await this.internal.editMessage(channelId, messageId, {
        content
      });
+@@ -2264,7 +2298,26 @@ var DiscordBot = class extends import_core5.Bot {
+       [direction]: messageId,
+       limit: limit && Math.min(limit, 100)
+     });
+-    const data = await Promise.all(messages.reverse().map((data2) => decodeMessage(this, data2, {}, void 0, false)));
++    const raw = messages.reverse();
++    const data = await Promise.all(raw.map((data2) => decodeMessage(this, data2, {}, void 0, false)));
++    const byId = new Map(data.filter((item) => item.id).map((item) => [item.id, item]));
++    for (let i = 0; i < data.length; i++) {
++      const item = data[i];
++      const ref = raw[i]?.message_reference;
++      if (!item.quote && raw[i]?.type === Message2.Type.REPLY && ref?.message_id) {
++        const target = byId.get(ref.message_id);
++        if (target) {
++          const { quote: _nested, ...shallow } = target;
++          item.quote = shallow;
++        } else {
++          item.quote = {
++            id: ref.message_id,
++            channel: { id: ref.channel_id },
++            guild: { id: ref.guild_id }
++          };
++        }
++      }
++    }
+     const prev = data.at(direction === "after" ? -1 : 0)?.id;
+     const next = data.at(direction === "before" ? 0 : -1)?.id;
+     if (order === "desc") data.reverse();
 diff --git a/src/bot.ts b/src/bot.ts
-index a55ab38..71678e4 100644
+index a55ab38..d1f134a 100644
 --- a/src/bot.ts
 +++ b/src/bot.ts
 @@ -71,11 +71,15 @@ export class DiscordBot<C extends Context = Context> extends Bot<C, DiscordBot.C
@@ -159,6 +222,35 @@ index a55ab38..71678e4 100644
      await this.internal.editMessage(channelId, messageId, {
        content,
      })
+@@ -107,7 +111,27 @@ export class DiscordBot<C extends Context = Context> extends Bot<C, DiscordBot.C
+       [direction]: messageId,
+       limit: limit && Math.min(limit, 100),
+     })
+-    const data = await Promise.all(messages.reverse().map(data => Discord.decodeMessage(this, data, {}, undefined, false)))
++    const raw = messages.reverse()
++    const data = await Promise.all(raw.map(data => Discord.decodeMessage(this, data, {}, undefined, false)))
++    const byId = new Map(data.filter(item => item.id).map(item => [item.id!, item]))
++    for (let i = 0; i < data.length; i++) {
++      const item = data[i]!
++      const ref = raw[i]?.message_reference
++      if (!item.quote && raw[i]?.type === Discord.Message.Type.REPLY && ref?.message_id) {
++        const target = byId.get(ref.message_id)
++        if (target) {
++          const { quote: _nested, ...shallow } = target
++          item.quote = shallow
++        } else {
++          item.quote = {
++            id: ref.message_id,
++            // @ts-expect-error
++            channel: { id: ref.channel_id },
++            guild: { id: ref.guild_id },
++          }
++        }
++      }
++    }
+     const prev = data.at(direction === 'after' ? -1 : 0)?.id
+     const next = data.at(direction === 'before' ? 0 : -1)?.id
+     if (order === 'desc') data.reverse()
 diff --git a/src/message.ts b/src/message.ts
 index a6d28cf..e08ea7e 100644
 --- a/src/message.ts
@@ -194,10 +286,10 @@ index a6d28cf..e08ea7e 100644
        this.buffer = ''
      } else if (type === 'author') {
 diff --git a/src/utils.ts b/src/utils.ts
-index 4074458..5ee0521 100644
+index 4074458..6650076 100644
 --- a/src/utils.ts
 +++ b/src/utils.ts
-@@ -151,13 +151,13 @@ export async function decodeMessage<C extends Context = Context>(
+@@ -151,30 +151,34 @@ export async function decodeMessage<C extends Context = Context>(
      // not using embed types
      // https://discord.com/developers/docs/resources/channel#embed-object-embed-types
      if (embed.image) {
@@ -214,3 +306,36 @@ index 4074458..5ee0521 100644
      }
    }
    message.elements = h.parse(message.content)
+ 
+   // 这里曾有过 thread、crosspost 等讨论，现在不使用 message_reference 获取引用消息了
+-  if (details && data.type === Discord.Message.Type.REPLY) {
+-    const { message_id, channel_id, guild_id } = data.message_reference
+-    try {
+-      message.quote = await bot.getMessage(channel_id!, message_id, false)
+-    } catch (e) {
+-      bot.logger.warn('failed to fetch quote message, channelId: %s, messageId: %s', data.channel_id, data.id)
+-      bot.logger.warn(e)
+-      message.quote = {
+-        id: message_id,
+-        // @ts-expect-error
+-        channel: { id: channel_id },
+-        guild: { id: guild_id },
++  if (data.type === Discord.Message.Type.REPLY) {
++    if (data.referenced_message) {
++      message.quote = await decodeMessage(bot, { ...data.referenced_message, referenced_message: null }, {}, undefined, false)
++    } else if (details && data.message_reference) {
++      const { message_id, channel_id, guild_id } = data.message_reference
++      try {
++        message.quote = await bot.getMessage(channel_id!, message_id, false)
++      } catch (e) {
++        bot.logger.warn('failed to fetch quote message, channelId: %s, messageId: %s', data.channel_id, data.id)
++        bot.logger.warn(e)
++        message.quote = {
++          id: message_id,
++          // @ts-expect-error
++          channel: { id: channel_id },
++          guild: { id: guild_id },
++        }
+       }
+     }
+   }
