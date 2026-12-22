@@ -78,7 +78,7 @@ index 120885c..d5ba237 100644
          'onebot/message-reactions-updated'(session: Session): void;
          'onebot/channel-updated'(session: Session): void;
 diff --git a/lib/index.js b/lib/index.js
-index 996a9c8..0a5a76f 100644
+index 996a9c8..a347adf 100644
 --- a/lib/index.js
 +++ b/lib/index.js
 @@ -46,10 +46,10 @@ __export(index_exports, {
@@ -177,7 +177,15 @@ index 996a9c8..0a5a76f 100644
  var import_node_url = require("node:url");
  var State = class {
    constructor(type) {
-@@ -830,7 +837,7 @@ var OneBotMessageEncoder = class extends import_koishi5.MessageEncoder {
+@@ -815,6 +822,7 @@ var OneBotMessageEncoder = class extends import_koishi5.MessageEncoder {
+         });
+       }
+       this.children = [];
++      this.stack[0].author = {};
+       return;
+     }
+     const session = this.bot.session();
+@@ -830,7 +838,7 @@ var OneBotMessageEncoder = class extends import_koishi5.MessageEncoder {
    }
    async sendFile(attrs) {
      const src = attrs.src || attrs.url;
@@ -186,7 +194,7 @@ index 996a9c8..0a5a76f 100644
      const file = src.startsWith("file:") ? (0, import_node_url.fileURLToPath)(src) : await this.bot.internal.downloadFile(src);
      if (this.session.event.channel.type === import_koishi5.Universal.Channel.Type.DIRECT) {
        await this.bot.internal.uploadPrivateFile(
-@@ -977,7 +984,7 @@ var BaseBot2 = class extends import_koishi6.Bot {
+@@ -977,7 +985,7 @@ var BaseBot2 = class extends import_koishi6.Bot {
      __name(this, "BaseBot");
    }
    static MessageEncoder = OneBotMessageEncoder;
@@ -195,7 +203,7 @@ index 996a9c8..0a5a76f 100644
    parent;
    internal;
    async createDirectChannel(userId) {
-@@ -1001,7 +1008,7 @@ var BaseBot2 = class extends import_koishi6.Bot {
+@@ -1001,7 +1009,7 @@ var BaseBot2 = class extends import_koishi6.Bot {
    }
    async getFriendList() {
      const data = await this.internal.getFriendList();
@@ -204,7 +212,7 @@ index 996a9c8..0a5a76f 100644
    }
    async handleFriendRequest(messageId, approve, comment) {
      await this.internal.setFriendAddRequest(messageId, approve, comment);
-@@ -1112,7 +1119,7 @@ var QQGuildBot = class extends BaseBot2 {
+@@ -1112,7 +1120,7 @@ var QQGuildBot = class extends BaseBot2 {
  };
  
  // src/bot/cqcode.ts
