@@ -42,7 +42,7 @@ index 61837ef..3dd0842 100644
  export declare namespace QQBot {
      interface BaseConfig extends QQ.Options {
 diff --git a/lib/index.cjs b/lib/index.cjs
-index 4e1bd28..ff125e2 100644
+index 4e1bd28..0ab7fa4 100644
 --- a/lib/index.cjs
 +++ b/lib/index.cjs
 @@ -293,6 +293,7 @@ var decodeGuildMember = /* @__PURE__ */ __name((member) => ({
@@ -62,7 +62,7 @@ index 4e1bd28..ff125e2 100644
              width: imageAttachment.width,
              height: imageAttachment.height
            }));
-@@ -341,20 +342,32 @@ var decodeAttachments = /* @__PURE__ */ __name((attachments, attachedFace = /* @
+@@ -341,20 +342,40 @@ var decodeAttachments = /* @__PURE__ */ __name((attachments, attachedFace = /* @
    const elements = [];
    for (const [index, attachment] of attachments.entries()) {
      if (attachment.content_type === "file") {
@@ -73,10 +73,19 @@ index 4e1bd28..ff125e2 100644
      } else if (attachment.content_type.startsWith("image/")) {
        if (attachedFace.has(index)) continue;
 -      elements.push(import_core.h.image(attachment.url, { width: attachment.width, height: attachment.height }));
-+      elements.push(import_core.h.image(attachmentUrl(attachment.url), { width: attachment.width, height: attachment.height }));
-     } else if (attachment.content_type === "voice") {
+-    } else if (attachment.content_type === "voice") {
 -      elements.push(import_core.h.audio(attachment.url));
-+      elements.push(import_core.h.audio(attachmentUrl(attachment.url)));
++      elements.push(import_core.h.image(attachmentUrl(attachment.url), { width: attachment.width, height: attachment.height }));
++    } else if (attachment.content_type === "voice" || attachment.content_type === "audio/silk") {
++      const audioAttrs = {};
++      if (typeof attachment.asr_refer_text === "string" && attachment.asr_refer_text.trim() !== "") {
++        audioAttrs.transcript = attachment.asr_refer_text;
++      }
++      if (typeof attachment.voice_wav_url === "string" && attachment.voice_wav_url !== "") {
++        audioAttrs.voice_wav_url = attachmentUrl(attachment.voice_wav_url);
++      }
++      if (attachment.filename) audioAttrs.filename = attachment.filename;
++      elements.push(import_core.h.audio(attachmentUrl(attachment.url), audioAttrs));
      } else if (attachment.content_type.startsWith("video")) {
 -      elements.push(import_core.h.video(attachment.url, { width: attachment.width, height: attachment.height }));
 +      elements.push(import_core.h.video(attachmentUrl(attachment.url), { width: attachment.width, height: attachment.height }));
@@ -99,7 +108,7 @@ index 4e1bd28..ff125e2 100644
  function decodeGroupMessage(bot, data, message = {}, payload = message) {
    message.id = data.id;
    const attachedFace = /* @__PURE__ */ new Set();
-@@ -376,16 +389,22 @@ function decodeGroupMessage(bot, data, message = {}, payload = message) {
+@@ -376,16 +397,22 @@ function decodeGroupMessage(bot, data, message = {}, payload = message) {
      }, "text")
    });
    message.elements.push(...decodeAttachments(data.attachments ?? [], attachedFace));
@@ -129,7 +138,7 @@ index 4e1bd28..ff125e2 100644
      };
    }
    message.content = message.elements.join("");
-@@ -395,7 +414,8 @@ function decodeGroupMessage(bot, data, message = {}, payload = message) {
+@@ -395,7 +422,8 @@ function decodeGroupMessage(bot, data, message = {}, payload = message) {
      date = data.timestamp.slice(0, data.timestamp.indexOf("m=")).trim().replace(/\+(\d{4}) CST/, "GMT+$1");
    }
    payload.timestamp = new Date(date).valueOf();
@@ -139,7 +148,7 @@ index 4e1bd28..ff125e2 100644
    payload.user = { id: data.author.id, avatar: `https://q.qlogo.cn/qqapp/${bot.config.id}/${data.author.id}/640` };
    if (data.author.username) payload.user.name = data.author.username;
    if (data.author.member_role) payload.member = { roles: [{ id: data.author.member_role }] };
-@@ -404,10 +424,10 @@ function decodeGroupMessage(bot, data, message = {}, payload = message) {
+@@ -404,10 +432,10 @@ function decodeGroupMessage(bot, data, message = {}, payload = message) {
  __name(decodeGroupMessage, "decodeGroupMessage");
  async function decodeMessage(bot, data, message = {}, payload = message) {
    message.id = message.messageId = data.id;
@@ -152,7 +161,7 @@ index 4e1bd28..ff125e2 100644
    message.elements = import_core.h.parse(message.content);
    message.elements = import_core.h.transform(message.elements, {
      text: /* @__PURE__ */ __name((attrs) => import_core.h.unescape(attrs.content), "text")
-@@ -533,8 +553,8 @@ async function adaptSession(bot, input) {
+@@ -533,8 +561,8 @@ async function adaptSession(bot, input) {
      session.guildId = input.d.group_openid;
      session.operatorId = input.d.op_member_openid;
    } else if (input.t === "INTERACTION_CREATE") {
@@ -163,7 +172,7 @@ index 4e1bd28..ff125e2 100644
      if (input.d.chat_type === 1 /* GROUP */) {
        session.guildId = input.d.group_openid;
        session.channelId = input.d.group_openid;
-@@ -546,13 +566,22 @@ async function adaptSession(bot, input) {
+@@ -546,13 +574,22 @@ async function adaptSession(bot, input) {
        session.isDirect = true;
        session.channelId = session.userId;
      }
@@ -193,7 +202,7 @@ index 4e1bd28..ff125e2 100644
    } else if (input.t === "GUILD_MEMBER_ADD" || input.t === "GUILD_MEMBER_DELETE" || input.t === "GUILD_MEMBER_UPDATE") {
      session.type = {
        GUILD_MEMBER_ADD: "guild-member-added",
-@@ -607,17 +636,28 @@ var WsClient = class extends import_core2.Adapter.WsClient {
+@@ -607,17 +644,28 @@ var WsClient = class extends import_core2.Adapter.WsClient {
    _ping;
    _acked = true;
    async prepare() {
@@ -231,7 +240,7 @@ index 4e1bd28..ff125e2 100644
    }
    heartbeat() {
      if (!this._acked) {
-@@ -804,6 +844,19 @@ GroupInternal.define(false, {
+@@ -804,6 +852,19 @@ GroupInternal.define(false, {
    "/v2/groups/{channel.id}/members/{user.id}": {
      GET: "getGuildMember"
    },
@@ -251,7 +260,7 @@ index 4e1bd28..ff125e2 100644
    "/v2/groups/{channel.id}/join_request_list": {
      GET: "getGuildJoinRequestList"
    },
-@@ -852,6 +905,39 @@ GroupInternal.define(false, {
+@@ -852,6 +913,39 @@ GroupInternal.define(false, {
    },
    "/gateway/bot": {
      GET: "getGatewayBot"
@@ -291,7 +300,7 @@ index 4e1bd28..ff125e2 100644
    }
  });
  GroupInternal.define(false, {
-@@ -1150,6 +1236,7 @@ var QQGuildMessageEncoder = class extends import_core4.MessageEncoder {
+@@ -1150,6 +1244,7 @@ var QQGuildMessageEncoder = class extends import_core4.MessageEncoder {
    }
  };
  var MSG_TIMEOUT = 5 * 60 * 1e3 - 2e3;
@@ -299,7 +308,7 @@ index 4e1bd28..ff125e2 100644
  var QQMessageEncoder = class extends import_core4.MessageEncoder {
    static {
      __name(this, "QQMessageEncoder");
-@@ -1172,11 +1259,11 @@ var QQMessageEncoder = class extends import_core4.MessageEncoder {
+@@ -1172,11 +1267,11 @@ var QQMessageEncoder = class extends import_core4.MessageEncoder {
      }
      this.trimButtons();
      let msg_id, msg_seq, event_id;
@@ -313,7 +322,7 @@ index 4e1bd28..ff125e2 100644
        event_id = this.options.session.qq["id"];
      }
      if (this.passiveId) msg_id = this.passiveId;
-@@ -1313,7 +1400,7 @@ var QQMessageEncoder = class extends import_core4.MessageEncoder {
+@@ -1313,7 +1408,7 @@ var QQMessageEncoder = class extends import_core4.MessageEncoder {
            data.file_data = fileDataBase64 ?? fileData.toString("base64");
          }
          if (this.session.isDirect) {
@@ -322,7 +331,7 @@ index 4e1bd28..ff125e2 100644
          } else {
            res = await this.bot.internal.sendFileGuild(this.session.channelId, data);
          }
-@@ -1335,7 +1422,7 @@ var QQMessageEncoder = class extends import_core4.MessageEncoder {
+@@ -1335,7 +1430,7 @@ var QQMessageEncoder = class extends import_core4.MessageEncoder {
      const sha1 = import_crypto.default.createHash("sha1").update(fileData).digest("hex");
      let uploadInfo;
      if (this.session.isDirect) {
@@ -331,7 +340,7 @@ index 4e1bd28..ff125e2 100644
          file_type: fileType,
          file_size: fileData.length,
          file_name: fileName,
-@@ -1362,13 +1449,13 @@ var QQMessageEncoder = class extends import_core4.MessageEncoder {
+@@ -1362,13 +1457,13 @@ var QQMessageEncoder = class extends import_core4.MessageEncoder {
          md5: import_crypto.default.createHash("md5").update(buffer).digest("hex")
        };
        if (this.session.isDirect) {
@@ -347,7 +356,7 @@ index 4e1bd28..ff125e2 100644
          upload_id: uploadInfo.upload_id,
          srv_send_msg: !!send
        });
-@@ -2159,11 +2246,12 @@ var HttpServer = class extends import_core6.Adapter {
+@@ -2159,11 +2254,12 @@ var HttpServer = class extends import_core6.Adapter {
    }
    getPrivateKey(secret) {
      const seedSize = 32;
@@ -364,7 +373,7 @@ index 4e1bd28..ff125e2 100644
    }
    async verify(privateKey, header, body) {
      const sig = import_core6.Binary.fromHex(header["x-signature-ed25519"]);
-@@ -2181,6 +2269,20 @@ var HttpServer = class extends import_core6.Adapter {
+@@ -2181,6 +2277,20 @@ var HttpServer = class extends import_core6.Adapter {
  })(HttpServer || (HttpServer = {}));
  
  // src/bot/index.ts
@@ -385,7 +394,7 @@ index 4e1bd28..ff125e2 100644
  var QQBot = class extends import_core7.Bot {
    static {
      __name(this, "QQBot");
-@@ -2195,6 +2297,7 @@ var QQBot = class extends import_core7.Bot {
+@@ -2195,6 +2305,7 @@ var QQBot = class extends import_core7.Bot {
    http;
    _token;
    _timer;
@@ -393,7 +402,7 @@ index 4e1bd28..ff125e2 100644
    constructor(ctx, config) {
      super(ctx, config, "qq");
      let endpoint = config.endpoint;
-@@ -2246,7 +2349,7 @@ var QQBot = class extends import_core7.Bot {
+@@ -2246,7 +2357,7 @@ var QQBot = class extends import_core7.Bot {
        this._token = result.data.access_token;
        this.http.config.headers.Authorization = `QQBot ${this._token}`;
        this._timer = setTimeout(() => {
@@ -402,7 +411,7 @@ index 4e1bd28..ff125e2 100644
        }, (result.data.expires_in - 40) * 1e3);
      } catch (e) {
        if (!this.ctx.http.isError(e) || !e.response) throw e;
-@@ -2254,12 +2357,24 @@ var QQBot = class extends import_core7.Bot {
+@@ -2254,12 +2365,24 @@ var QQBot = class extends import_core7.Bot {
        throw e;
      }
    }
@@ -430,7 +439,7 @@ index 4e1bd28..ff125e2 100644
    async getLogin() {
      return this.toJSON();
    }
-@@ -2267,9 +2382,14 @@ var QQBot = class extends import_core7.Bot {
+@@ -2267,9 +2390,14 @@ var QQBot = class extends import_core7.Bot {
      return { id, type: import_core7.Universal.Channel.Type.DIRECT };
    }
    async deleteMessage(channelId, messageId) {
@@ -445,7 +454,7 @@ index 4e1bd28..ff125e2 100644
        await this.internal.deletePrivateMessage(channelId, messageId);
      }
    }
-@@ -2277,15 +2397,35 @@ var QQBot = class extends import_core7.Bot {
+@@ -2277,15 +2405,35 @@ var QQBot = class extends import_core7.Bot {
      const data = await this.internal.getGuildInfo(guildId);
      return { id: data.group_openid, name: data.group_name };
    }
@@ -485,7 +494,7 @@ index 4e1bd28..ff125e2 100644
    async muteGuildMember(guildId, userId, duration) {
      await this.internal.updateRestrictChatSetting(guildId, {
        members: [{
-@@ -2306,6 +2446,76 @@ var QQBot = class extends import_core7.Bot {
+@@ -2306,6 +2454,76 @@ var QQBot = class extends import_core7.Bot {
      });
      this.guildMemberRequestMap.delete(messageId);
    }
@@ -1517,10 +1526,30 @@ index 47feeca..9197e93 100644
    id: string
    content: InlineKeyboard
 diff --git a/src/utils.ts b/src/utils.ts
-index 46b8978..f828663 100644
+index 46b8978..ed0e367 100644
 --- a/src/utils.ts
 +++ b/src/utils.ts
-@@ -292,8 +292,8 @@ export async function adaptSession<C extends Context = Context>(bot: QQBot<C>, i
+@@ -88,8 +88,17 @@ export const decodeAttachments = (attachments: QQ.Attachment[], attachedFace: Se
+     } else if (attachment.content_type.startsWith('image/')) {
+       if (attachedFace.has(index)) continue
+       elements.push(h.image(attachment.url, { width: attachment.width, height: attachment.height }))
+-    } else if (attachment.content_type === 'voice') {
+-      elements.push(h.audio(attachment.url))
++    } else if (attachment.content_type === 'voice' || attachment.content_type === 'audio/silk') {
++      const audioAttrs: Record<string, string> = {}
++      const raw = attachment as QQ.Attachment & { asr_refer_text?: unknown; voice_wav_url?: unknown }
++      if (typeof raw.asr_refer_text === 'string' && raw.asr_refer_text.trim() !== '') {
++        audioAttrs.transcript = raw.asr_refer_text
++      }
++      if (typeof raw.voice_wav_url === 'string' && raw.voice_wav_url !== '') {
++        audioAttrs.voice_wav_url = raw.voice_wav_url
++      }
++      if (attachment.filename) audioAttrs.filename = attachment.filename
++      elements.push(h.audio(attachment.url, audioAttrs))
+     } else if (attachment.content_type.startsWith('video')) {
+       elements.push(h.video(attachment.url, { width: attachment.width, height: attachment.height }))
+     }
+@@ -292,8 +301,8 @@ export async function adaptSession<C extends Context = Context>(bot: QQBot<C>, i
      session.guildId = input.d.group_openid
      session.operatorId = input.d.op_member_openid
    } else if (input.t === 'INTERACTION_CREATE') {
@@ -1531,7 +1560,7 @@ index 46b8978..f828663 100644
      if (input.d.chat_type === QQ.ChatType.GROUP) {
        session.guildId = input.d.group_openid
        session.channelId = input.d.group_openid
-@@ -305,16 +305,26 @@ export async function adaptSession<C extends Context = Context>(bot: QQBot<C>, i
+@@ -305,16 +314,26 @@ export async function adaptSession<C extends Context = Context>(bot: QQBot<C>, i
        session.isDirect = true
        session.channelId = session.userId
      }
