@@ -61,7 +61,10 @@ test('@cordisjs/plugin-http: WebSocket enforces a 5s close deadline for silent p
           sock.on('close', () => sockets.delete(sock))
           const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
           sock.write('HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Accept: ' + accept + '\\r\\n\\r\\n')
-          if (mode === 'graceful') sock.once('data', () => sock.end(Buffer.from([0x88, 0x02, 0x0f, 0xa0])))
+          if (mode === 'graceful') {
+            sock.write(Buffer.from([0x82, 0x04, 0xde, 0xad, 0xbe, 0xef]))
+            sock.once('data', () => sock.end(Buffer.from([0x88, 0x02, 0x0f, 0xa0])))
+          }
         })
         server.listen(0, '127.0.0.1', () => resolve({
           url: 'ws://127.0.0.1:' + server.address().port,
@@ -104,9 +107,14 @@ test('@cordisjs/plugin-http: WebSocket enforces a 5s close deadline for silent p
       assert.equal(closeCount, 1)
       assert.ok(elapsed1 >= 4500 && elapsed1 < 8000, 'expected ~5s deadline, got ' + elapsed1 + 'ms')
 
-      // 2. Subsequent connection on the same shared dispatcher works + graceful close cancels timer.
+      // 2. Subsequent connection on the same shared dispatcher works, receives binary frames as ArrayBuffer, and graceful close cancels timer.
       const ws2 = client.ws(graceful.url)
+      assert.equal(ws2.binaryType, 'arraybuffer')
+      const binaryMsg = new Promise((r) => ws2.addEventListener('message', (e) => r(e.data), { once: true }))
       await new Promise((r) => ws2.addEventListener('open', r, { once: true }))
+      const payload = await binaryMsg
+      assert.ok(payload instanceof ArrayBuffer, 'expected ArrayBuffer, got ' + Object.prototype.toString.call(payload))
+      assert.deepEqual(new Uint8Array(payload), new Uint8Array([0xde, 0xad, 0xbe, 0xef]))
       const closed2 = new Promise((r) => ws2.addEventListener('close', (e) => r({ code: e.code, wasClean: e.wasClean }), { once: true }))
       const t2 = Date.now()
       ws2.close(4000, 'normal')

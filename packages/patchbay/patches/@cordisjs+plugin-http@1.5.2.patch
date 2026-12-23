@@ -1,5 +1,5 @@
 diff --git a/lib/index.js b/lib/index.js
-index 3acbdff..06e6bd9 100644
+index 3acbdff..aeff5ac 100644
 --- a/lib/index.js
 +++ b/lib/index.js
 @@ -202,7 +202,9 @@ var Http = class _Http extends Service {
@@ -26,7 +26,7 @@ index 3acbdff..06e6bd9 100644
        }).catch((cause) => {
          this.ctx.logger("http:request").debug("%C %s failed: %o", method, url.href, cause);
          if (_Http.Error.is(cause)) throw cause;
-@@ -333,16 +339,23 @@ var Http = class _Http extends Service {
+@@ -333,16 +339,25 @@ var Http = class _Http extends Service {
        if (!factory) throw new Error(`Cannot resolve proxy agent ${proxyURL}`);
        init.dispatcher = factory(proxyURL);
      }
@@ -42,7 +42,9 @@ index 3acbdff..06e6bd9 100644
 -      dispose();
 +      const base = init.dispatcher ?? this.undici.getGlobalDispatcher?.();
 +      const capture = (h) => new Proxy(h, { get: (t, p) => { const v = t[p]; return typeof v !== "function" ? v : p === "onRequestUpgrade" || p === "onUpgrade" ? (...a) => (upgraded = a.at(-1), v.apply(t, a)) : v.bind(t); } });
-+      return new this.undici.WebSocket(url, base?.dispatch ? { ...init, dispatcher: { dispatch: (o, h) => base.dispatch(o, capture(h)) } } : init);
++      const ws = new this.undici.WebSocket(url, base?.dispatch ? { ...init, dispatcher: { dispatch: (o, h) => base.dispatch(o, capture(h)) } } : init);
++      ws.binaryType = "arraybuffer";
++      return ws;
      });
 +    const close = socket.close?.bind(socket);
 +    if (close) socket.close = (...args) => {
