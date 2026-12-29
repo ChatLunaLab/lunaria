@@ -1,8 +1,9 @@
-import { Context, PackageJson } from "yakumo";
+import type { Context } from "cordis";
+import type { PackageJson } from "yakumo";
 import { load, TsConfig } from "tsconfig-utils";
 import { rolldown } from "rolldown";
 import type { InputOptions, OutputOptions, Plugin } from "rolldown";
-import type {} from "@cordisjs/plugin-cli";
+import type {} from "@cordisjs/cli";
 import z from "schemastery";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { isBuiltin } from "node:module";
@@ -11,21 +12,23 @@ import * as yaml from "js-yaml";
 import { globby } from "globby";
 
 /** Rolldown build request: input options plus the output block split out at build time. */
-interface BuildRequest extends InputOptions {
+export interface BuildRequest extends InputOptions {
   output: OutputOptions;
 }
 
 declare module "yakumo" {
-  interface Events {
-    "yakumo/rolldown"(
-      path: string,
-      options: BuildRequest,
-      next: () => Promise<void>,
-    ): Promise<void>;
+  namespace Yakumo {
+    interface Events {
+      rolldown(
+        path: string,
+        options: BuildRequest,
+        next: () => Promise<void>,
+      ): Promise<void>;
+    }
   }
 }
 
-export const inject = ["yakumo", "cli"];
+export const inject = ["yakumo", "std:cli"];
 
 export interface Config {
   minify: boolean;
@@ -293,7 +296,7 @@ async function buildPackage(
 }
 
 export function apply(ctx: Context, config: Config) {
-  ctx.cli
+  ctx.std.cli
     .command("rolldown [...packages]", "Build packages with rolldown")
     .option("--minify", "Minify output")
     .action(async ({ args, options }) => {
@@ -312,7 +315,7 @@ export function apply(ctx: Context, config: Config) {
               minify: options.minify ?? config.minify,
             },
             async (options, callback) => {
-              await ctx.waterfall("yakumo/rolldown", path, options, async () => {
+              await ctx.yakumo.cascade("rolldown", path, options, async () => {
                 await callback(options);
               });
             },

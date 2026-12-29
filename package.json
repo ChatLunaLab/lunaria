@@ -23,7 +23,7 @@
     "oxfmt": "^0.75.0",
     "oxlint": "^1.90.0",
     "typescript": "7.0.2",
-    "yakumo": "^5.1.0"
+    "yakumo": "^6.0.0"
   },
   "description": "Shared libraries and build tooling for ChatLuna."
 }

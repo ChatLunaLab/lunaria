@@ -1,6 +1,6 @@
 {
   "name": "@dingyi222666/yakumo-rolldown",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "description": "Rolldown support for Yakumo",
   "keywords": [
     "build",
@@ -41,20 +41,22 @@
     "globby": "^14.1.0",
     "js-yaml": "^4.1.0",
     "schemastery": "^3.18.0",
-    "tsconfig-utils": "^4.1.1"
+    "tsconfig-utils": "^4.2.0"
   },
   "devDependencies": {
+    "@cordisjs/cli": "^5.0.0-rc.2",
     "@types/node": "^25.3.5",
+    "cordis": "^4.0.0-rc.16",
     "oxfmt": "^0.75.0",
     "oxlint": "^1.90.0",
     "rolldown": "^1.2.15",
     "typescript": "^7.0.2",
-    "yakumo": "3.2.1"
+    "yakumo": "^6.0.0"
   },
   "peerDependencies": {
     "rolldown": "*",
     "typescript": "*",
-    "yakumo": "^3.2.1"
+    "yakumo": "^6.0.0"
   },
   "cordis": {
     "inject": [

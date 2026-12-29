@@ -40,6 +40,8 @@ the yakumo-tsc → yakumo-rolldown split of responsibilities.
 
 ## Notes
 
+- `2.x` targets Yakumo 6 (`yakumo@^6.0.0`, `cordis@^4.0.0-rc.16`, `@cordisjs/cli@^5.0.0-rc.2`)
+  and dispatches the `rolldown` cascade event on `ctx.yakumo` (`Yakumo.Events['rolldown']`).
 - Entry points and output formats are inferred from `package.json`
   (`main` / `module` / `exports` / `bin`), same contract as `yakumo-esbuild`.
 - `dependencies` / `peerDependencies` / `optionalDependencies` stay external;
