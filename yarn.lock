@@ -48,7 +48,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@cordisjs/cli@npm:^5.0.0-rc.2":
+"@cordisjs/cli@npm:5.0.0-rc.2, @cordisjs/cli@npm:^5.0.0-rc.2":
   version: 5.0.0-rc.2
   resolution: "@cordisjs/cli@npm:5.0.0-rc.2"
   dependencies:
@@ -134,9 +134,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@dingyi222666/yakumo-progress@workspace:packages/yakumo-progress"
   dependencies:
-    "@cordisjs/cli": "npm:^5.0.0-rc.2"
+    "@cordisjs/cli": "npm:5.0.0-rc.2"
     "@types/node": "npm:^24.13.3"
-    cordis: "npm:^4.0.0-rc.16"
+    cordis: "npm:4.0.0-rc.16"
     kleur: "npm:^4.1.5"
     log-symbols: "npm:^6.0.0"
     ora: "npm:^8.2.0"
@@ -156,9 +156,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@dingyi222666/yakumo-rolldown@workspace:packages/yakumo-rolldown"
   dependencies:
-    "@cordisjs/cli": "npm:^5.0.0-rc.2"
+    "@cordisjs/cli": "npm:5.0.0-rc.2"
     "@types/node": "npm:^25.3.5"
-    cordis: "npm:^4.0.0-rc.16"
+    cordis: "npm:4.0.0-rc.16"
     globby: "npm:^14.1.0"
     js-yaml: "npm:^4.1.0"
     oxfmt: "npm:^0.75.0"
@@ -840,7 +840,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cordis@npm:^4.0.0-rc.16":
+"cordis@npm:4.0.0-rc.16, cordis@npm:^4.0.0-rc.16":
   version: 4.0.0-rc.16
   resolution: "cordis@npm:4.0.0-rc.16"
   dependencies:

@@ -51,9 +51,9 @@
     "strip-ansi": "^7.2.0"
   },
   "devDependencies": {
-    "@cordisjs/cli": "^5.0.0-rc.2",
+    "@cordisjs/cli": "5.0.0-rc.2",
     "@types/node": "^24.13.3",
-    "cordis": "^4.0.0-rc.16",
+    "cordis": "4.0.0-rc.16",
     "oxfmt": "^0.75.0",
     "oxlint": "^1.90.0",
     "rolldown": "^1.2.15",
