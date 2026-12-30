@@ -1,2 +1,10 @@
 - id: yakumo
   name: yakumo
+  config:
+    pipeline:
+      build:
+        - rolldown
+- id: yakumo-progress
+  name: "@dingyi222666/yakumo-progress"
+- id: yakumo-rolldown
+  name: "@dingyi222666/yakumo-rolldown"

@@ -130,6 +130,28 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@dingyi222666/yakumo-progress@workspace:packages/yakumo-progress":
+  version: 0.0.0-use.local
+  resolution: "@dingyi222666/yakumo-progress@workspace:packages/yakumo-progress"
+  dependencies:
+    "@cordisjs/cli": "npm:^5.0.0-rc.2"
+    "@types/node": "npm:^24.13.3"
+    cordis: "npm:^4.0.0-rc.16"
+    kleur: "npm:^4.1.5"
+    log-symbols: "npm:^6.0.0"
+    ora: "npm:^8.2.0"
+    oxfmt: "npm:^0.75.0"
+    oxlint: "npm:^1.90.0"
+    rolldown: "npm:^1.2.15"
+    schemastery: "npm:^3.18.0"
+    strip-ansi: "npm:^7.2.0"
+    typescript: "npm:^7.0.2"
+    yakumo: "npm:^6.0.0"
+  peerDependencies:
+    yakumo: ^6.0.0
+  languageName: unknown
+  linkType: soft
+
 "@dingyi222666/yakumo-rolldown@workspace:packages/yakumo-rolldown":
   version: 0.0.0-use.local
   resolution: "@dingyi222666/yakumo-rolldown@workspace:packages/yakumo-rolldown"
@@ -1431,7 +1453,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"strip-ansi@npm:^7.1.0":
+"strip-ansi@npm:^7.1.0, strip-ansi@npm:^7.2.0":
   version: 7.2.0
   resolution: "strip-ansi@npm:7.2.0"
   dependencies:
