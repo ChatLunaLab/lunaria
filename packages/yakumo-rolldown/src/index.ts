@@ -41,7 +41,7 @@ export const Config: z<Config> = z.object({
   minify: z.boolean()
 })
 
-const DependencyType = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const
+const RUNTIME_DEP_TYPES = ['dependencies', 'peerDependencies', 'optionalDependencies'] as const
 
 function yamlPlugin(): Plugin {
   return {
@@ -59,13 +59,13 @@ function yamlPlugin(): Plugin {
   }
 }
 
-function hashbangPlugin(binaries: string[]): Plugin {
+function hashbangPlugin(binaries: ReadonlySet<string>): Plugin {
   return {
     name: 'hashbang',
     load: {
       filter: { id: /\.tsx?$/ },
       handler: async (id) => {
-        if (!binaries.includes(id)) return null
+        if (!binaries.has(id)) return null
         let contents = await fs.readFile(id, 'utf8')
         if (!contents.startsWith('#!')) {
           contents = '#!/usr/bin/env node\n' + contents
@@ -77,17 +77,27 @@ function hashbangPlugin(binaries: string[]): Plugin {
 }
 
 interface ExternalPluginOptions {
-  manifest: PackageJson
+  manifestName: string
+  externalDeps: ReadonlySet<string>
+  devDeps: ReadonlySet<string>
   exports: Record<string, Record<string, string>>
   currentEntry: string
   format: string
 }
 
-function externalPlugin({ manifest, exports, currentEntry, format }: ExternalPluginOptions): Plugin {
+function externalPlugin({
+  manifestName,
+  externalDeps,
+  devDeps,
+  exports,
+  currentEntry,
+  format
+}: ExternalPluginOptions): Plugin {
+  const hasSiblingExports = Object.keys(exports).some((path) => path !== currentEntry)
   return {
     name: 'external library',
     resolveId: {
-      filter: { id: [/^[@\w].+$/, /^\./] },
+      filter: { id: hasSiblingExports ? [/^[@\w].+$/, /^\./] : /^[@\w].+$/ },
       handler: async function (id, importer, extraOptions) {
         if (/^[@\w]/.test(id)) {
           // bare specifier
@@ -95,13 +105,9 @@ function externalPlugin({ manifest, exports, currentEntry, format }: ExternalPlu
           // Side-effect free, or the node platform's unused require shim leaves a bare `import "node:module"`.
           if (isBuiltin(id)) return { id, external: true, moduleSideEffects: false }
           const name = id.startsWith('@') ? id.split('/', 2).join('/') : id.split('/', 1)[0]
-          if (name === manifest.name) return { id, external: true }
-          const types = new Set(DependencyType.filter((type) => manifest[type]?.[name]))
-          if (types.size === 0) {
-            throw new Error(`Missing dependency: ${name} from ${importer}`)
-          }
-          types.delete('devDependencies')
-          return { id, external: types.size > 0 }
+          if (name === manifestName || externalDeps.has(name)) return { id, external: true }
+          if (devDeps.has(name)) return { id, external: false }
+          throw new Error(`Missing dependency: ${name} from ${importer}`)
         }
         // relative import
         const resolved = await this.resolve(id, importer, { skipSelf: true, ...extraOptions })
@@ -143,11 +149,24 @@ async function planPackage(
   const outDir = tsconfig.compilerOptions.outDir ?? dirname(outFile)
   const outdir = resolve(cwd, outDir)
   const outbase = resolve(cwd, rootDir)
-  const matrix: BuildRequest[] = []
+  const pendingEntries: Array<{
+    entry: string
+    srcFile: string
+    outExt: string
+    format: OutputOptions['format']
+    platform: InputOptions['platform']
+  }> = []
   const exports: Record<string, Record<string, string>> = Object.create(null)
   const outFiles = new Set<string>()
-  const binaries: string[] = []
+  const binaries = new Set<string>()
   const resolveCache: Record<string, any> = Object.create(null)
+  const externalDeps = new Set<string>()
+  for (const type of RUNTIME_DEP_TYPES) {
+    const record = manifest[type]
+    if (!record) continue
+    for (const dep of Object.keys(record)) externalDeps.add(dep)
+  }
+  const devDeps = new Set<string>(Object.keys(manifest.devDependencies ?? {}))
 
   async function resolvePattern(pattern: string) {
     if (!pattern.startsWith(outDir + '/')) {
@@ -176,7 +195,7 @@ async function planPackage(
     else if (outExt === '.mjs') preset.format = 'esm'
     for (const target of targets) {
       const srcFile = join(cwd, rootDir, target)
-      if (isBinary) binaries.push(srcFile)
+      if (isBinary) binaries.add(srcFile)
       const srcExt = extname(target)
       const entry = target.slice(0, -srcExt.length)
       const outFile = join(outdir, entry + outExt)
@@ -187,24 +206,12 @@ async function planPackage(
       } else {
         ;(exports[srcFile] ||= {})[preset.platform] = outFile
       }
-      matrix.push({
-        input: { [entry]: srcFile },
-        // Without it rolldown defaults to `browser` and inlines `process.env.NODE_ENV`.
-        platform: preset.platform ?? 'node',
-        plugins: [
-          yamlPlugin(),
-          externalPlugin({ manifest, exports, currentEntry: srcFile, format: preset.format }),
-          hashbangPlugin(binaries)
-        ],
-        output: {
-          dir: outdir,
-          format: preset.format,
-          entryFileNames: entry + outExt,
-          minify: config.minify,
-          sourcemap: sourceMap
-        },
-        tsconfig: join(cwd, 'tsconfig.json'),
-        resolve: { extensions: ['.tsx', '.ts', '.jsx', '.js', '.css', '.json'] }
+      pendingEntries.push({
+        entry,
+        srcFile,
+        outExt,
+        format: preset.format,
+        platform: preset.platform ?? 'node'
       })
     }
   }
@@ -246,7 +253,37 @@ async function planPackage(
     }
   }
   await Promise.all(tasks)
-  return matrix
+  const tsconfigPath = join(cwd, 'tsconfig.json')
+  const hasBinaries = binaries.size > 0
+  return pendingEntries.map(({ entry, srcFile, outExt, format, platform }) => {
+    const plugins: Plugin[] = [
+      yamlPlugin(),
+      externalPlugin({
+        manifestName: manifest.name,
+        externalDeps,
+        devDeps,
+        exports,
+        currentEntry: srcFile,
+        format: String(format ?? 'esm')
+      })
+    ]
+    if (hasBinaries) plugins.push(hashbangPlugin(binaries))
+    return {
+      input: { [entry]: srcFile },
+      // Without it rolldown defaults to `browser` and inlines `process.env.NODE_ENV`.
+      platform,
+      plugins,
+      output: {
+        dir: outdir,
+        format,
+        entryFileNames: entry + outExt,
+        minify: config.minify,
+        sourcemap: sourceMap
+      },
+      tsconfig: tsconfigPath,
+      resolve: { extensions: ['.tsx', '.ts', '.jsx', '.js', '.css', '.json'] }
+    }
+  })
 }
 
 async function executePlan(
