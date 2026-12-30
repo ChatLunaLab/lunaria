@@ -1,6 +1,6 @@
 {
   "name": "@dingyi222666/yakumo-progress",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Stage and per-package build progress reporting for Yakumo 6",
   "keywords": [
     "build",
