@@ -1,0 +1,55 @@
+diff --git a/lib/index.js b/lib/index.js
+index dc0c487..e70a4cd 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -97,7 +97,7 @@ var Installer = class extends Service {
+       const filtered = Object.values(registry.versions).filter((remote) => !remote.deprecated);
+       return getVersions(filtered.length ? filtered : Object.values(registry.versions));
+     } catch (e) {
+-      this.ctx.logger.warn("failed to fetch registry for %C: %s", name2, e?.message ?? e);
++      this.ctx.get("std:logger")?.warn("failed to fetch registry for %C: %s", name2, e?.message ?? e);
+     }
+   }
+   async _getDeps() {
+@@ -171,12 +171,12 @@ var Installer = class extends Service {
+       const child = spawn(name2, args, { cwd: this.cwd, shell: process.platform === "win32" });
+       child.stdout.on("data", (data) => {
+         for (const line of data.toString().split("\n")) {
+-          if (line) this.ctx.logger.info(line);
++          if (line) this.ctx.get("std:logger")?.info(line);
+         }
+       });
+       child.stderr.on("data", (data) => {
+         for (const line of data.toString().split("\n")) {
+-          if (line) this.ctx.logger.warn(line);
++          if (line) this.ctx.get("std:logger")?.warn(line);
+         }
+       });
+       child.on("exit", (code) => resolve(code ?? -1));
+@@ -231,7 +231,7 @@ var Market = class extends Service2 {
+   _listeners = /* @__PURE__ */ new Set();
+   async [Service2.init]() {
+     await this.refresh().catch((error) => {
+-      this.ctx.logger.warn(error);
++      this.ctx.get("std:logger")?.warn(error);
+     });
+   }
+   snapshot() {
+@@ -260,7 +260,7 @@ var Market = class extends Service2 {
+       this._lastRefresh = Date.now();
+     } catch (e) {
+       this.error = String(e?.message ?? e);
+-      this.ctx.logger.warn("failed to fetch market: %s", this.error);
++      this.ctx.get("std:logger")?.warn("failed to fetch market: %s", this.error);
+     } finally {
+       this.loading = false;
+       this.emit();
+@@ -351,7 +351,7 @@ function apply(ctx, config) {
+             versions: Object.keys(registry.versions ?? {}).reverse()
+           };
+         } catch (error) {
+-          ctx2.logger.warn("describe %C: %s", name2, error?.message ?? error);
++          ctx2.get("std:logger")?.warn("describe %C: %s", name2, error?.message ?? error);
+           return null;
+         }
+       }

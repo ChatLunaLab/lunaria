@@ -2,31 +2,31 @@
   "patches": [
     {
       "name": "@ai-sdk/openai",
-      "version": "4.0.123",
+      "version": "4.0.144",
       "description": "Allow GPT Image GIF output and forward frame options in multipart image edits",
       "fixes": [
         "ChatLunaLab/v2-mirror#469"
       ]
     },
     {
-      "name": "@cordisjs/plugin-cli-cordis",
-      "version": "1.0.6",
-      "description": "Stable root include id, launcher include overrides, IPC health pings and a ready message"
+      "name": "@cordisjs/cli-cordis",
+      "version": "2.0.0-rc.3",
+      "description": "Launcher include overrides and a ready message after include settles"
     },
     {
-      "name": "@cordisjs/plugin-database",
+      "name": "@cordisjs/database",
       "version": "4.2.0",
       "description": "Prepare tables extended while the driver was still starting; also installed as minato"
     },
     {
-      "name": "@cordisjs/plugin-database-sqlite",
-      "version": "5.2.0",
-      "description": "Configure WAL journal mode (configurable via journalMode) and synchronous=FULL on start"
+      "name": "@cordisjs/database-sqlite",
+      "version": "6.0.0",
+      "description": "Configure WAL journal mode (configurable via journalMode) and synchronous=FULL on start, and read optional std:logger via ctx.get('std:logger')"
     },
     {
-      "name": "@cordisjs/plugin-http",
-      "version": "1.5.2",
-      "description": "Use resolveIntercept, which Cordis 4 renamed from resolveConfig; merge request headers per name, send the global FormData as multipart, enforce a 5-second WebSocket close deadline, and set Undici WebSocket binaryType to arraybuffer",
+      "name": "@cordisjs/http",
+      "version": "2.0.0-rc.2",
+      "description": "Merge request headers per name, send the global FormData as multipart, enforce a 5-second WebSocket close deadline, and set Undici WebSocket binaryType to arraybuffer",
       "fixes": [
         "ChatLunaLab/v2-mirror#140",
         "ChatLunaLab/v2-mirror#145",
@@ -35,25 +35,27 @@
       ]
     },
     {
-      "name": "@cordisjs/plugin-include",
-      "version": "1.2.0",
-      "description": "Persist same-parent sibling reorders through the include journal",
+      "name": "@cordisjs/include",
+      "version": "2.0.0-rc.3",
+      "description": "Persist sibling order in the journal, expose effective declarations, report failed writes on strict flush, discard pending edits on explicit recovery, and restore the last accepted runtime tree from an in-memory checkpoint after a failed reload",
       "fixes": [
         "ChatLunaLab/v2-mirror#446"
       ]
     },
     {
-      "name": "@cordisjs/plugin-loader",
-      "version": "1.0.0-rc.9",
-      "description": "Report same-parent sibling reorders to include, and call simplify on the schema when a fiber update is persisted",
-      "fixes": [
-        "ChatLunaLab/v2-mirror#446"
-      ]
+      "name": "@cordisjs/market",
+      "version": "0.7.0",
+      "description": "Read optional std:logger via ctx.get('std:logger') on Cordis 4.0.0-rc.16"
     },
     {
-      "name": "@cordisjs/plugin-server",
-      "version": "1.7.0",
-      "description": "Use resolveIntercept, which Cordis 4 renamed from resolveConfig"
+      "name": "@cordisjs/package-manager",
+      "version": "1.0.0-rc.2",
+      "description": "Support streamed stdout/stderr onOutput, custom env, .yarnrc.yml yarnPath and corepack fallback, lenient packageManager and requireLockfile, beforeInstall hook, RunError.timedOut and recoverSignal, and Bun adapter"
+    },
+    {
+      "name": "@cordisjs/spec",
+      "version": "1.0.0-rc.1",
+      "description": "Transform scoped config values and surface rejected declaration updates during settlement"
     },
     {
       "name": "@cordisjs/unyaml",
@@ -61,9 +63,14 @@
       "description": "Register the Vite YAML plugin through rolldownOptions instead of the retired esbuildOptions"
     },
     {
+      "name": "@cordisjs/webui",
+      "version": "0.10.0",
+      "description": "Read optional std:logger via ctx.get('std:logger') on Cordis 4.0.0-rc.16"
+    },
+    {
       "name": "@koishijs/core",
       "version": "4.18.11",
-      "description": "Run Koishi on Cordis 4; also installed as koishi. Inject shapes are normalized by the @satorijs/core patch. A group message for a bot that is not the channel's assignee emits attach-unassigned after the user is loaded instead of being dropped. Keeps Koishi 4's synchronous ctx.chain and reuses a host i18n service when provided",
+      "description": "Run Koishi on Cordis 4.0.0-rc.16; also installed as koishi. Inject shapes and std:* services are normalized by the @satorijs/core patch. Uses ':' tracker association separator and Symbol-keyed Cordis registries. A group message for a bot that is not the channel's assignee emits attach-unassigned after the user is loaded instead of being dropped. Keeps Koishi 4's synchronous ctx.chain, reuses a host i18n service when provided, and reads optional std:logger via ctx.get('std:logger') for warnings",
       "fixes": [
         "ChatLunaLab/boilerplate#12",
         "ChatLunaLab/v2-mirror#28",
@@ -72,21 +79,22 @@
         "ChatLunaLab/v2-mirror#269"
       ],
       "dependencies": {
-        "cordis": "^4.0.0-rc.8"
+        "cordis": "^4.0.0-rc.16",
+        "@cordisjs/database": "^4.2.0"
       }
     },
     {
       "name": "@satorijs/core",
       "version": "4.6.1",
-      "description": "Run Satori and its adapters on Cordis 4: { required, optional } inject, ready/dispose events, Koishi 4 service lookups, a Quester-compatible http and a Koa-style server for adapter fibers",
+      "description": "Run Satori and its adapters on Cordis 4.0.0-rc.16: { required, optional } inject and legacy http/server/timer/logger -> std:* mapping, ready/dispose events via EventEmitter register hook, Quester-compatible http and Koa-style server (publicUrl) for adapter fibers",
       "fixes": [
         "ChatLunaLab/v2-mirror#14",
         "ChatLunaLab/boilerplate#12",
         "ChatLunaLab/boilerplate#13"
       ],
       "dependencies": {
-        "@cordisjs/plugin-http": "^1.5.1",
-        "cordis": "^4.0.0-rc.8"
+        "@cordisjs/http": "^2.0.0-rc.2",
+        "cordis": "^4.0.0-rc.16"
       }
     },
     {
@@ -154,6 +162,6 @@
   ],
   "aliases": {
     "koishi": "@koishijs/core",
-    "minato": "@cordisjs/plugin-database"
+    "minato": "@cordisjs/database"
   }
 }

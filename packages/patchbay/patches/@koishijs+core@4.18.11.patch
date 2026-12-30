@@ -56,21 +56,22 @@ index a11da83..4bdc0d6 100644
      if (session.response) return session.response();
      return next();
 diff --git a/lib/index.d.ts b/lib/index.d.ts
-index b0e0826..2128562 100644
+index b0e0826..53ec7b6 100644
 --- a/lib/index.d.ts
 +++ b/lib/index.d.ts
 @@ -1,17 +1,15 @@
  import * as utils from '@koishijs/utils';
 -import * as minato from 'minato';
-+import * as minato from '@cordisjs/plugin-database';
++import * as minato from '@cordisjs/database';
  import * as satori from '@satorijs/core';
  import * as cordis from 'cordis';
  import { Dict, Awaitable, Promisify } from 'cosmokit';
 -import { Driver, FlatKeys, FlatPick, Update, Eval } from 'minato';
-+import { Driver, FlatKeys, FlatPick, Update, Eval } from '@cordisjs/plugin-database';
++import { Driver, FlatKeys, FlatPick, Update, Eval } from '@cordisjs/database';
  import { Fragment, EventOptions, Hook, h, Schema, Universal, Bot, HTTP } from '@satorijs/core';
  import { LocaleTree } from '@koishijs/i18n-utils';
- import { Disposable, GetEvents, Parameters, ReturnType, ThisType } from 'cordis';
+-import { Disposable, GetEvents, Parameters, ReturnType, ThisType } from 'cordis';
++import { Disposable, Parameters, ReturnType, ThisType } from 'cordis';
  import { version } from '../package';
  export interface Context {
 -    [minato.Types]: Types;
@@ -182,7 +183,7 @@ index b0e0826..2128562 100644
  }
  export class SchemaService {
      ctx: Context;
-@@ -689,19 +727,85 @@ export class SchemaService {
+@@ -689,19 +727,84 @@ export class SchemaService {
      get(name: string): Schema;
      set(name: string, schema: Schema): void;
  }
@@ -194,11 +195,12 @@ index b0e0826..2128562 100644
 +export type MainScope = Context;
  export { Adapter, Bot, Element, h, HTTP, Logger, MessageEncoder, Messenger, Quester, Schema, segment, Universal, z } from '@satorijs/core';
  export type { Component, Fragment, Render } from '@satorijs/core';
- export { resolveConfig } from 'cordis';
+-export { resolveConfig } from 'cordis';
 -export type { Disposable, ScopeStatus, Plugin } from 'cordis';
-+export type { Disposable, Plugin } from 'cordis';
++export type { Disposable, Component as Plugin } from 'cordis';
  declare module 'cordis' {
-     namespace Plugin {
+-    namespace Plugin {
++    namespace Component {
          interface Object {
              filter?: boolean;
          }
@@ -243,13 +245,13 @@ index b0e0826..2128562 100644
 +        http: Quester;
 +        server: any;
 +        before<K extends BeforeEventName>(name: K, listener: BeforeEventMap[K], append?: boolean): () => boolean;
-+        chain<K extends keyof GetEvents<this>>(name: K, ...args: Parameters<GetEvents<this>[K]>): ReturnType<GetEvents<this>[K]>;
++        chain<K extends keyof cordis.Events>(name: K, ...args: Parameters<cordis.Events[K]>): ReturnType<cordis.Events[K]>;
 +        /** @deprecated use `ctx.root` instead */
 +        readonly app: this;
 +        /** @deprecated use `koishi.config` instead */
 +        readonly options: any;
 +    }
-+    interface Events<C> {
++    interface Events {
 +        'before-attach-channel'(session: satori.Session, fields: Set<Channel.Field>): void;
 +        'attach-channel'(session: satori.Session): Awaitable<void | boolean>;
 +        'before-attach-user'(session: satori.Session, fields: Set<User.Field>): void;
@@ -272,8 +274,12 @@ index b0e0826..2128562 100644
  }
  export interface EnvData {
  }
-@@ -713,10 +817,18 @@ type BeforeEventMap = {
- export interface Events<C extends Context = Context> extends cordis.Events<C> {
+@@ -710,13 +813,21 @@ type BeforeEventName = OmitSubstring<keyof Events & string, 'before-'>;
+ type BeforeEventMap = {
+     [E in keyof Events & string as OmitSubstring<E, 'before-'>]: Events[E];
+ };
+-export interface Events<C extends Context = Context> extends cordis.Events<C> {
++export interface Events extends cordis.Events {
  }
  export interface Context {
 -    [Context.events]: Events<this>;
@@ -293,7 +299,7 @@ index b0e0826..2128562 100644
  export class Context extends satori.Context {
      static shadow: symbol;
      constructor(config?: Context.Config);
-@@ -724,12 +836,6 @@ export class Context extends satori.Context {
+@@ -724,12 +835,6 @@ export class Context extends satori.Context {
      get app(): this;
      /** @deprecated use `koishi.config` instead */
      get options(): any;
@@ -306,7 +312,7 @@ index b0e0826..2128562 100644
      before<K extends BeforeEventName>(name: K, listener: BeforeEventMap[K], append?: boolean): () => boolean;
  }
  export namespace Context {
-@@ -764,8 +870,7 @@ export namespace Context {
+@@ -764,8 +869,7 @@ export namespace Context {
          }
      }
  }
@@ -316,18 +322,18 @@ index b0e0826..2128562 100644
  }
  export { Context as App };
  export function defineConfig(config: Context.Config): Context.Config;
-@@ -784,5 +889,5 @@ declare class KoishiBot {
+@@ -784,5 +888,5 @@ declare class KoishiBot {
      broadcast(channels: (string | [string, string] | Session)[], content: Fragment, delay?: any): Promise<string[]>;
  }
  export * from '@koishijs/utils';
 -export * from 'minato';
-+export * from '@cordisjs/plugin-database';
++export * from '@cordisjs/database';
  export { version };
 diff --git a/lib/index.mjs b/lib/index.mjs
-index b99cd02..63ca3a9 100644
+index b99cd02..c91caa7 100644
 --- a/lib/index.mjs
 +++ b/lib/index.mjs
-@@ -2,16 +2,124 @@ var __defProp = Object.defineProperty;
+@@ -2,16 +2,131 @@ var __defProp = Object.defineProperty;
  var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
  
  // src/index.ts
@@ -374,7 +380,7 @@ index b99cd02..63ca3a9 100644
 +};
 +export const Random = Random0.Random;
 +export * from "cosmokit";
-+export * from "@cordisjs/plugin-database";
++export * from "@cordisjs/database";
  
  // src/context.ts
  import { defineProperty as defineProperty6, Time as Time3 } from "cosmokit";
@@ -383,14 +389,20 @@ index b99cd02..63ca3a9 100644
  import * as cordis from "cordis";
 -import * as minato from "minato";
 +import { getTraceable, symbols as cordisSymbols } from "cordis";
-+import * as minato from "@cordisjs/plugin-database";
++import * as minato from "@cordisjs/database";
 +
 +// chatluna: Cordis 4 bridge. Cordis 3 symbols/services that Koishi relies on are
 +// re-created here; the Context class itself is patched further below.
 +const kContextCurrent = Symbol.for("koishi.current");
++const KOISHI_STD_MAP = {
++  http: "std:http",
++  server: "std:server",
++  timer: "std:timer",
++  logger: "std:logger"
++};
 +// Koishi's session predicate per context. Not `Context.filter`: Cordis 4 calls that on the event's thisArg with the
-+// hook's context, so a filtered context emitting (as in `ctx.on`, which bails `internal/listener` with itself)
-+// would feed a Context into a session predicate. Sessions bridge to it through `Session.prototype[Context.filter]`.
++// hook's context, so a filtered context emitting (as in `ctx.on`) would feed a Context into a session predicate.
++// Sessions bridge to it through `Session.prototype[Context.filter]`.
 +const kFilter = Symbol.for("koishi.filter");
 +function kFilterHooks(hooks, thisArg) {
 +  return (hooks || []).filter((hook) => hook.global || !hook.ctx?.[kFilter] || hook.ctx[kFilter](thisArg));
@@ -407,24 +419,25 @@ index b99cd02..63ca3a9 100644
 +function kCollect(ctx, dispose) {
 +  return ctx.effect(() => dispose, "koishi collect");
 +}
-+// Cordis 3 `ctx.mixin(object, map)` pulled members off the object; Cordis 4 only
-+// accepts a service name. Define the same flat accessors (`ctx['session.send']`)
-+// that session/bot/database trackers then resolve.
 +// Cordis 4 has no `ready` event; fire when the registering fiber goes ACTIVE.
 +function kOnReady(ctx, cb) {
-+  if (ctx.fiber.state === 2) { setTimeout(cb, 0); return () => {}; }
-+  const off = ctx.on("internal/status", (fiber) => {
-+    if (fiber === ctx.fiber && fiber.state === 2) { off(); Promise.resolve().then(cb); }
++  if (ctx.fiber.state === cordis.FiberState.ACTIVE) { setTimeout(cb, 0); return () => {}; }
++  const off = ctx[cordis.Context.components].on("status", (fiber) => {
++    if (fiber === ctx.fiber && fiber.state === cordis.FiberState.ACTIVE) { off(); Promise.resolve().then(cb); }
 +  });
 +  return off;
 +}
++// Cordis 3 `ctx.mixin(object, map)` pulled members off the object; Cordis 4 only
++// accepts a service name. Define the same flat accessors (`ctx['session:send']`)
++// that session/bot/database trackers resolve via `${tracker.associate}:${prop}` in rc.16.
 +function kMixinFrom(ctx, source, mixins) {
 +  return ctx.effect(() => {
 +    const entries = Array.isArray(mixins) ? mixins.map((key) => [key, key]) : Object.entries(mixins);
-+    // Session/bot/database proxies resolve `session.<key>` accessors with the
++    const services = ctx[cordis.Context.services];
++    // Session/bot/database proxies resolve `session:<key>` accessors with the
 +    // tracked object as `symbols.receiver`; evaluate the member against it so
 +    // extension methods (stripped, send, ...) see the session as `this`.
-+    const define = (key, name) => ctx.reflect.accessor(name, {
++    const define = (key, name) => services.accessor(name, {
 +      get(receiver) {
 +        const target = receiver ?? source;
 +        const value = Reflect.get(source, key, target);
@@ -436,15 +449,15 @@ index b99cd02..63ca3a9 100644
 +    });
 +    const disposables = entries.map(([key, name]) => define(key, name));
 +    // Methods on the service object that sessions call internally
-+    // (e.g. session.stripped -> this._stripNickname) also need `session.<key>`
++    // (e.g. session.stripped -> this._stripNickname) also need `session:<key>`
 +    // accessors. Register every prototype member under the same prefix.
-+    const prefix = entries[0]?.[1].split(".", 1)[0];
++    const prefix = entries[0]?.[1].split(":", 1)[0];
 +    if (prefix) {
 +      const declared = new Set(entries.map(([, name]) => name));
 +      for (let proto = Object.getPrototypeOf(source); proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
 +        for (const key of Object.getOwnPropertyNames(proto)) {
-+          const name = `${prefix}.${key}`;
-+          if (key === "constructor" || declared.has(name) || name in ctx.reflect.props) continue;
++          const name = `${prefix}:${key}`;
++          if (key === "constructor" || declared.has(name) || name in services.props) continue;
 +          declared.add(name);
 +          disposables.push(define(key, name));
 +        }
@@ -456,7 +469,7 @@ index b99cd02..63ca3a9 100644
  
  // src/filter.ts
  import { defineProperty } from "cosmokit";
-@@ -24,35 +132,38 @@ __name(property, "property");
+@@ -24,35 +139,38 @@ __name(property, "property");
  var FilterService = class {
    constructor(ctx) {
      this.ctx = ctx;
@@ -467,9 +480,9 @@ index b99cd02..63ca3a9 100644
 -      runtime.ctx.filter = (session) => {
 -        return runtime.children.some((p) => p.ctx.filter(session));
 +    defineProperty(this, kContextCurrent, ctx);
-+    ctx.root[kFilter] ??= () => true;
-+    ctx.on("internal/plugin", (fiber) => {
-+      if (!fiber.uid) return;
++    ctx[cordis.Context.root][kFilter] ??= () => true;
++    ctx[cordis.Context.components].on("fiber", (fiber) => {
++      if (!fiber.id) return;
 +      const parentFilter = fiber.ctx[kFilter] ?? (() => true);
 +      fiber.ctx[kFilter] = (session) => {
 +        return parentFilter(session);
@@ -509,7 +522,7 @@ index b99cd02..63ca3a9 100644
    }
    user(...values) {
      return property(this.ctx, "userId", ...values);
-@@ -422,8 +533,8 @@ var Argv;
+@@ -422,8 +540,8 @@ var Argv;
  })(Argv || (Argv = {}));
  
  // src/middleware.ts
@@ -520,16 +533,35 @@ index b99cd02..63ca3a9 100644
  import { h as h2 } from "@satorijs/core";
  
  // src/database.ts
-@@ -446,7 +557,7 @@ var Channel;
+@@ -446,17 +564,17 @@ var Channel;
  var KoishiDatabase = class {
    constructor(ctx) {
      this.ctx = ctx;
 -    ctx.mixin(this, {
+-      getUser: "database.getUser",
+-      setUser: "database.setUser",
+-      createUser: "database.createUser",
+-      getChannel: "database.getChannel",
+-      getAssignedChannels: "database.getAssignedChannels",
+-      setChannel: "database.setChannel",
+-      createChannel: "database.createChannel",
+-      broadcast: "database.broadcast"
 +    kMixinFrom(ctx, this, {
-       getUser: "database.getUser",
-       setUser: "database.setUser",
-       createUser: "database.createUser",
-@@ -517,8 +628,21 @@ var KoishiDatabase = class {
++      getUser: "database:getUser",
++      setUser: "database:setUser",
++      createUser: "database:createUser",
++      getChannel: "database:getChannel",
++      getAssignedChannels: "database:getAssignedChannels",
++      setChannel: "database:setChannel",
++      createChannel: "database:createChannel",
++      broadcast: "database:broadcast"
+     });
+-    ctx.mixin("database", ["broadcast"]);
++    ctx[cordis.Context.services].mixin("database", ["broadcast"]);
+     ctx.model.extend("user", {
+       id: "unsigned(8)",
+       name: { type: "string", length: 255 },
+@@ -517,8 +635,21 @@ var KoishiDatabase = class {
    }
    async createUser(platform, pid, data) {
      const user = await this.create("user", data);
@@ -553,7 +585,16 @@ index b99cd02..63ca3a9 100644
    }
    async getChannel(platform, id, modifier) {
      const data = await this.get("channel", { platform, id }, modifier);
-@@ -607,37 +731,29 @@ var Next;
+@@ -567,7 +698,7 @@ var KoishiDatabase = class {
+       ((assignMap[platform] ||= {})[assignee] ||= []).push(channel);
+     }
+     if (channels?.length) {
+-      this.ctx.logger("app").warn("broadcast", "channel not found: ", channels.join(", "));
++      this.ctx.get("std:logger")?.("app").warn("broadcast", "channel not found: ", channels.join(", "));
+     }
+     return (await Promise.all(this.ctx.bots.map((bot) => {
+       const targets = assignMap[bot.platform]?.[bot.selfId];
+@@ -607,37 +738,29 @@ var Next;
    Next2.compose = compose;
    __name(compose, "compose");
  })(Next || (Next = {}));
@@ -602,7 +643,7 @@ index b99cd02..63ca3a9 100644
        let ms = +attrs.value;
        for (let index = 0; index < 3; index++) {
          const major = Time[units[index]];
-@@ -653,6 +769,21 @@ var Processor = class {
+@@ -653,6 +776,21 @@ var Processor = class {
        }
        return Math.round(ms / Time.second) + " " + session.text("general.second");
      }, { session: true });
@@ -624,7 +665,7 @@ index b99cd02..63ca3a9 100644
      ctx.before("attach", (session) => {
        for (const matcher of this._matchers) {
          this._executeMatcher(session, matcher);
-@@ -663,6 +794,8 @@ var Processor = class {
+@@ -663,6 +801,8 @@ var Processor = class {
    static {
      __name(this, "Processor");
    }
@@ -633,7 +674,7 @@ index b99cd02..63ca3a9 100644
    _hooks = [];
    _sessions = /* @__PURE__ */ Object.create(null);
    _matchers = /* @__PURE__ */ new Set();
-@@ -670,12 +803,12 @@ var Processor = class {
+@@ -670,12 +810,12 @@ var Processor = class {
      if (typeof options !== "object") {
        options = { prepend: options };
      }
@@ -648,7 +689,7 @@ index b99cd02..63ca3a9 100644
        return this._matchers.delete(matcher);
      });
    }
-@@ -683,7 +816,7 @@ var Processor = class {
+@@ -683,7 +823,7 @@ var Processor = class {
      const { stripped, quote } = session;
      const { appel, context, i18n, regex, fuzzy, pattern, response } = matcher;
      if ((appel || stripped.hasAt) && !stripped.appel) return;
@@ -657,17 +698,17 @@ index b99cd02..63ca3a9 100644
      let content = stripped.content;
      if (quote?.content) content += " " + quote.content;
      let params = null;
-@@ -724,7 +857,8 @@ var Processor = class {
+@@ -724,7 +864,8 @@ var Processor = class {
    }
    async attach(session, next) {
      this.ctx.emit(session, "before-attach", session);
 -    if (this.ctx.database) {
 +    let unassigned = false;
-+    if (this.ctx.get("database", false)) {
++    if (this.ctx.get("database")) {
        if (!session.isDirect) {
          const channelFields = /* @__PURE__ */ new Set(["flag", "assignee", "guildId", "permissions", "locales"]);
          this.ctx.emit("before-attach-channel", session, channelFields);
-@@ -732,7 +866,8 @@ var Processor = class {
+@@ -732,7 +873,8 @@ var Processor = class {
          channel.guildId = session.guildId;
          if (await this.ctx.serial(session, "attach-channel", session)) return;
          if (channel.flag & Channel.Flag.ignore) return;
@@ -677,7 +718,7 @@ index b99cd02..63ca3a9 100644
        }
        const userFields = /* @__PURE__ */ new Set(["id", "flag", "authority", "permissions", "locales"]);
        this.ctx.emit("before-attach-user", session, userFields);
-@@ -740,6 +875,10 @@ var Processor = class {
+@@ -740,6 +882,10 @@ var Processor = class {
        if (await this.ctx.serial(session, "attach-user", session)) return;
        if (user.flag & User.Flag.ignore) return;
      }
@@ -688,7 +729,7 @@ index b99cd02..63ca3a9 100644
      this.ctx.emit(session, "attach", session);
      if (session.response) return session.response();
      return next();
-@@ -747,7 +886,7 @@ var Processor = class {
+@@ -747,7 +893,7 @@ var Processor = class {
    async _handleMessage(session) {
      if (session.selfId === session.userId) return;
      this._sessions[session.id] = session;
@@ -697,7 +738,16 @@ index b99cd02..63ca3a9 100644
      let index = 0;
      const next = /* @__PURE__ */ __name(async (callback) => {
        try {
-@@ -778,7 +917,14 @@ ${stack}`);
+@@ -766,7 +912,7 @@ var Processor = class {
+           return session.text(error.path, error.param);
+         }
+         const stack = coerce(error);
+-        this.ctx.logger("session").warn(`${session.content}
++        this.ctx.get("std:logger")?.("session").warn(`${session.content}
+ ${stack}`);
+       }
+     }, "next");
+@@ -778,7 +924,14 @@ ${stack}`);
        await session.user?.$update();
        await session.channel?.$update();
        await session.guild?.$update();
@@ -708,12 +758,12 @@ index b99cd02..63ca3a9 100644
 +      try {
 +        this.ctx.emit(session, "middleware", session);
 +      } catch (error) {
-+        this.ctx.logger("session").warn(error);
++        this.ctx.get("std:logger")?.("session").warn(error);
 +      }
      }
    }
  };
-@@ -843,7 +989,7 @@ var Command = class _Command extends Argv.CommandBase {
+@@ -843,7 +996,7 @@ var Command = class _Command extends Argv.CommandBase {
      ctx.$commander._commandList.push(this);
    }
    get caller() {
@@ -722,7 +772,7 @@ index b99cd02..63ca3a9 100644
    }
    get displayName() {
      return Object.keys(this._aliases)[0];
-@@ -971,7 +1117,7 @@ var Command = class _Command extends Argv.CommandBase {
+@@ -971,7 +1124,7 @@ var Command = class _Command extends Argv.CommandBase {
      return this;
    }
    match(session) {
@@ -731,7 +781,7 @@ index b99cd02..63ca3a9 100644
    }
    check(callback, append = false) {
      return this.before(callback, append);
-@@ -982,7 +1128,7 @@ var Command = class _Command extends Argv.CommandBase {
+@@ -982,7 +1135,7 @@ var Command = class _Command extends Argv.CommandBase {
      } else {
        this._checkers.unshift(callback);
      }
@@ -740,7 +790,7 @@ index b99cd02..63ca3a9 100644
      return this;
    }
    action(callback, prepend = false) {
-@@ -991,7 +1137,7 @@ var Command = class _Command extends Argv.CommandBase {
+@@ -991,7 +1144,7 @@ var Command = class _Command extends Argv.CommandBase {
      } else {
        this._actions.push(callback);
      }
@@ -749,7 +799,7 @@ index b99cd02..63ca3a9 100644
      return this;
    }
    /** @deprecated */
-@@ -1095,6 +1241,43 @@ __name(toStringType, "toStringType");
+@@ -1095,6 +1248,43 @@ __name(toStringType, "toStringType");
  // src/command/validate.ts
  import { isNullable as isNullable2 } from "cosmokit";
  function validate(ctx) {
@@ -793,7 +843,7 @@ index b99cd02..63ca3a9 100644
    ctx.permissions.define("command:(name)", {
      depends: /* @__PURE__ */ __name(({ name }) => {
        const command = ctx.$commander.get(name);
-@@ -1130,50 +1313,19 @@ function validate(ctx) {
+@@ -1130,50 +1320,19 @@ function validate(ctx) {
        return command.config.showWarning ? session.text(message, param) : "";
      }
      __name(sendHint, "sendHint");
@@ -802,9 +852,8 @@ index b99cd02..63ca3a9 100644
      for (const option of Object.values(command._options)) {
        if (option.name in options) {
 -        permissions.push(`command:${command.name}:option:${option.name}`);
-+        required.push(`command:${command.name}:option:${option.name}`);
-       }
-     }
+-      }
+-    }
 -    if (!await ctx.permissions.test(permissions, session)) {
 -      return sendHint("internal.low-authority");
 -    }
@@ -832,8 +881,9 @@ index b99cd02..63ca3a9 100644
 -      const finalArg = command._arguments[command._arguments.length - 1] || {};
 -      if (args.length > command._arguments.length && !finalArg.variadic) {
 -        return sendHint("internal.redunant-arguments");
--      }
--    }
++        required.push(`command:${command.name}:option:${option.name}`);
+       }
+     }
 -    if (command.config.checkUnknown) {
 -      const unknown = Object.keys(options).filter((key) => !command._options[key]);
 -      if (unknown.length) {
@@ -850,7 +900,7 @@ index b99cd02..63ca3a9 100644
  
  // src/command/index.ts
  var isArray = Array.isArray;
-@@ -1182,7 +1334,7 @@ var Commander = class {
+@@ -1182,7 +1341,7 @@ var Commander = class {
    constructor(ctx, config = {}) {
      this.ctx = ctx;
      this.config = config;
@@ -859,7 +909,16 @@ index b99cd02..63ca3a9 100644
      ctx.plugin(validate);
      ctx.before("parse", (content, session) => {
        const { isDirect, stripped: { prefix, appel } } = session;
-@@ -1255,7 +1407,7 @@ var Commander = class {
+@@ -1200,7 +1359,7 @@ var Commander = class {
+         session.stripped.prefix = "";
+         defineProperty3(session, "argv", ctx.bail("before-parse", session.content, session));
+         if (!session.argv) {
+-          ctx.logger("command").warn("failed to parse interaction command:", session.content);
++          ctx.get("std:logger")?.("command").warn("failed to parse interaction command:", session.content);
+           return;
+         }
+         session.argv.root = true;
+@@ -1255,7 +1414,7 @@ var Commander = class {
        permissions: Schema2.array(String).role("perms").default(["authority:0"]).description("权限继承。"),
        dependencies: Schema2.array(String).role("perms").description("权限依赖。")
      }), 1e3);
@@ -868,7 +927,7 @@ index b99cd02..63ca3a9 100644
        const bots = ctx.bots.filter((v) => v.status === Universal3.Status.ONLINE && v.updateCommands);
        bots.forEach((bot) => this.updateCommands(bot));
      });
-@@ -1334,6 +1486,8 @@ var Commander = class {
+@@ -1334,6 +1493,8 @@ var Commander = class {
    static {
      __name(this, "Commander");
    }
@@ -877,7 +936,7 @@ index b99cd02..63ca3a9 100644
    _commandList = [];
    defineElementDomain(name, key = name, type = name) {
      this.domain(name, (source, session) => {
-@@ -1456,13 +1610,14 @@ var Commander = class {
+@@ -1456,14 +1617,14 @@ var Commander = class {
      });
      Object.assign(parent.config, config);
      created.forEach((command) => this.ctx.emit("command-added", command));
@@ -889,13 +948,13 @@ index b99cd02..63ca3a9 100644
    }
    domain(name, transform, options) {
      const service = "domain:" + name;
--    if (!transform) return this.ctx.get(service);
-+    if (!transform) return this.ctx.get(service, false);
-+    this.ctx.provide(service, { transform, ...options });
-     return this.ctx.set(service, { transform, ...options });
+     if (!transform) return this.ctx.get(service);
+-    return this.ctx.set(service, { transform, ...options });
++    return this.ctx.provide(service, { transform, ...options });
    }
    resolveDomain(type) {
-@@ -1533,10 +1688,10 @@ import { fallback, LocaleTree } from "@koishijs/i18n-utils";
+     if (typeof type === "function") {
+@@ -1533,10 +1694,10 @@ import { fallback, LocaleTree } from "@koishijs/i18n-utils";
  import { h as h4, Logger as Logger2, Schema as Schema3 } from "@satorijs/core";
  
  // src/locales/zh-CN.yml
@@ -908,7 +967,7 @@ index b99cd02..63ca3a9 100644
  
  // src/i18n.ts
  var logger2 = new Logger2("i18n");
-@@ -1570,6 +1725,8 @@ var I18n = class {
+@@ -1570,6 +1731,8 @@ var I18n = class {
    static {
      __name(this, "I18n");
    }
@@ -917,7 +976,7 @@ index b99cd02..63ca3a9 100644
    _data = {};
    _presets = {};
    locales;
-@@ -1613,7 +1770,7 @@ var I18n = class {
+@@ -1613,7 +1776,7 @@ var I18n = class {
      const dict = this._data[locale] ||= {};
      const paths = [...typeof args[0] === "string" ? this.set(locale, args[0] + ".", args[1]) : this.set(locale, "", args[0])];
      this.ctx.emit("internal/i18n");
@@ -926,26 +985,73 @@ index b99cd02..63ca3a9 100644
        for (const path2 of paths) {
          delete dict[path2];
        }
-@@ -1680,7 +1837,7 @@ var I18n = class {
+@@ -1680,7 +1843,7 @@ var I18n = class {
  import { observe } from "@koishijs/utils";
  import { isNullable as isNullable4, makeArray as makeArray2 } from "cosmokit";
  import { h as h5, Logger as Logger3 } from "@satorijs/core";
 -import { executeEval, isEvalExpr } from "minato";
-+import { executeEval, isEvalExpr } from "@cordisjs/plugin-database";
++import { executeEval, isEvalExpr } from "@cordisjs/database";
  var logger3 = new Logger3("session");
  function collectFields(argv, collectors, fields) {
    for (const collector of collectors) {
-@@ -1700,7 +1857,8 @@ var KoishiSession = class {
+@@ -1700,26 +1863,27 @@ var KoishiSession = class {
      __name(this, "KoishiSession");
    }
    constructor(ctx) {
 -    ctx.mixin(this, {
+-      resolve: "session.resolve",
+-      stripped: "session.stripped",
+-      username: "session.username",
+-      send: "session.send",
+-      cancelQueued: "session.cancelQueued",
+-      sendQueued: "session.sendQueued",
+-      getChannel: "session.getChannel",
+-      observeChannel: "session.observeChannel",
+-      getUser: "session.getUser",
+-      observeUser: "session.observeUser",
+-      withScope: "session.withScope",
+-      resolveScope: "session.resolveScope",
+-      text: "session.text",
+-      i18n: "session.i18n",
+-      collect: "session.collect",
+-      execute: "session.execute",
+-      middleware: "session.middleware",
+-      prompt: "session.prompt",
+-      suggest: "session.suggest"
 +    this.ctx = ctx;
 +    kMixinFrom(ctx, this, {
-       resolve: "session.resolve",
-       stripped: "session.stripped",
-       username: "session.username",
-@@ -1969,7 +2127,7 @@ var KoishiSession = class {
++      resolve: "session:resolve",
++      stripped: "session:stripped",
++      username: "session:username",
++      send: "session:send",
++      cancelQueued: "session:cancelQueued",
++      sendQueued: "session:sendQueued",
++      getChannel: "session:getChannel",
++      observeChannel: "session:observeChannel",
++      getUser: "session:getUser",
++      observeUser: "session:observeUser",
++      withScope: "session:withScope",
++      resolveScope: "session:resolveScope",
++      text: "session:text",
++      i18n: "session:i18n",
++      collect: "session:collect",
++      execute: "session:execute",
++      middleware: "session:middleware",
++      prompt: "session:prompt",
++      suggest: "session:suggest"
+     });
+   }
+   resolve(source, ...params) {
+@@ -1905,7 +2069,7 @@ var KoishiSession = class {
+   resolveScope(path2) {
+     if (!path2.startsWith(".")) return path2;
+     if (!this.scope) {
+-      this.app.logger("i18n").warn(new Error(`missing scope for "${path2}"`));
++      this.app.get("std:logger")?.("i18n").warn(new Error(`missing scope for "${path2}"`));
+       return "";
+     }
+     return this.scope + path2;
+@@ -1969,7 +2133,7 @@ var KoishiSession = class {
        }
      }
      const { command } = argv;
@@ -954,7 +1060,7 @@ index b99cd02..63ca3a9 100644
      if (this.app.database) {
        if (!this.isDirect) {
          await this.observeChannel(this.collect("channel", argv, /* @__PURE__ */ new Set(["permissions", "locales"])));
-@@ -2058,8 +2216,7 @@ var logger4 = new Logger4("app");
+@@ -2058,8 +2222,7 @@ var logger4 = new Logger4("app");
  var Permissions = class {
    constructor(ctx) {
      this.ctx = ctx;
@@ -964,7 +1070,7 @@ index b99cd02..63ca3a9 100644
      this.define("authority:(value)", {
        check: /* @__PURE__ */ __name(({ value }, { user }) => {
          return !user || user.authority >= +value;
-@@ -2076,6 +2233,8 @@ var Permissions = class {
+@@ -2076,6 +2239,8 @@ var Permissions = class {
    static {
      __name(this, "Permissions");
    }
@@ -973,17 +1079,30 @@ index b99cd02..63ca3a9 100644
    store = [];
    define(pattern, options) {
      const entry = {
-@@ -2167,7 +2326,8 @@ var KoishiBot = class {
+@@ -2167,9 +2332,10 @@ var KoishiBot = class {
      __name(this, "KoishiBot");
    }
    constructor(ctx) {
 -    ctx.mixin(this, {
+-      getGuildMemberMap: "bot.getGuildMemberMap",
+-      broadcast: "bot.broadcast"
 +    this.ctx = ctx;
 +    kMixinFrom(ctx, this, {
-       getGuildMemberMap: "bot.getGuildMemberMap",
-       broadcast: "bot.broadcast"
++      getGuildMemberMap: "bot:getGuildMemberMap",
++      broadcast: "bot:broadcast"
      });
-@@ -2238,9 +2398,11 @@ var SchemaService = class {
+   }
+   async getGuildMemberMap(guildId) {
+@@ -2187,7 +2353,7 @@ var KoishiBot = class {
+         const value = channels[index];
+         ids.push(...typeof value === "string" ? await this.sendMessage(value, content) : Array.isArray(value) ? await this.sendMessage(value[0], content, value[1]) : await this.sendMessage(value.channelId, content, value.guildId, { session: value }));
+       } catch (error) {
+-        this.ctx.logger("bot").warn(error);
++        this.ctx.get("std:logger")?.("bot").warn(error);
+       }
+     }
+     return ids;
+@@ -2238,9 +2404,11 @@ var SchemaService = class {
    static {
      __name(this, "SchemaService");
    }
@@ -996,7 +1115,7 @@ index b99cd02..63ca3a9 100644
      const target = this.get(name);
      const index = target.list.findIndex((a) => a[kSchemaOrder] < order);
      schema[kSchemaOrder] = order;
-@@ -2250,7 +2412,7 @@ var SchemaService = class {
+@@ -2250,7 +2418,7 @@ var SchemaService = class {
        target.list.push(schema);
      }
      this.ctx.emit("internal/schema", name);
@@ -1005,7 +1124,7 @@ index b99cd02..63ca3a9 100644
        remove3(target.list, schema);
        this.ctx.emit("internal/schema", name);
      });
-@@ -2259,10 +2421,10 @@ var SchemaService = class {
+@@ -2259,10 +2427,10 @@ var SchemaService = class {
      return this._data[name] ||= Schema4.intersect([]);
    }
    set(name, schema) {
@@ -1018,87 +1137,100 @@ index b99cd02..63ca3a9 100644
        delete this._data[name];
        this.ctx.emit("internal/schema", name);
      });
-@@ -2272,6 +2434,108 @@ var SchemaService = class {
+@@ -2271,7 +2439,120 @@ var SchemaService = class {
+ 
  // src/context.ts
  import { Adapter as Adapter2, Bot as Bot3, Element, h as h6, HTTP as HTTP2, Logger as Logger5, MessageEncoder, Messenger, Quester, Schema as Schema6, segment, Universal as Universal5, z } from "@satorijs/core";
- import { resolveConfig } from "cordis";
+-import { resolveConfig } from "cordis";
 +// chatluna: install Koishi capabilities onto an existing Cordis 4 context.
 +// Called from Koishi's constructor; Context's own constructor delegates here too.
 +function installKoishi(ctx, config) {
++  const services = ctx[cordis.Context.services];
 +  // Cordis 3 compat accessors: resolve lazily through the accessing fiber so
 +  // lifecycle-scoped APIs (before/on) bind to the caller, not this service.
-+  ctx.accessor("before", {
++  services.accessor("before", {
 +    get() {
 +      const self = this;
 +      return (name, listener, append = false) => {
 +        const seg = name.split("/");
 +        seg[seg.length - 1] = "before-" + seg[seg.length - 1];
-+        return self.on(seg.join("/"), listener, !append);
++        return self.on(seg.join("/"), listener, { prepend: !append });
 +      };
 +    }
 +  });
 +  // patchbay: Koishi 4's synchronous `chain` (plugin-help pipes each option line through `help/option`); Cordis 4 has none.
-+  ctx.accessor("chain", {
++  services.accessor("chain", {
 +    get() {
 +      const self = this;
 +      return (...args) => {
-+        const [thisArg, callbacks] = self.events._resolve("chain", args);
-+        for (const callback of callbacks) args[0] = Reflect.apply(callback, thisArg, args);
++        const [thisArg, hooks] = self[cordis.Context.events]._resolve(args);
++        for (const hook of hooks) {
++          if (hook.removed) continue;
++          args[0] = Reflect.apply(hook.callback, thisArg, args);
++        }
 +        return args[0];
 +      };
 +    }
 +  });
-+  ctx.accessor("filter", {
++  services.accessor("filter", {
 +    get() {
 +      const self = this;
 +      return (session) => self[kFilter]?.(session) ?? true;
 +    }
 +  });
-+  ctx.accessor("app", {
++  services.accessor("app", {
 +    get() {
 +      return this[cordis.Context.root] ?? this;
 +    }
 +  });
-+  ctx.accessor("root", {
++  services.accessor("root", {
 +    get() {
 +      return this[cordis.Context.root] ?? this;
 +    }
 +  });
 +  // Koishi plugins read app-level settings through ctx.config / ctx.root.config;
 +  // both resolve to the Koishi service config regardless of the accessing fiber.
-+  ctx.accessor("config", {
++  services.accessor("config", {
 +    get() {
-+      return this.get("koishi", false)?.config ?? this.fiber?.config;
++      return this.get("koishi")?.config ?? this.fiber?.config;
 +    }
 +  });
-+  ctx.accessor("options", {
++  services.accessor("options", {
 +    get() {
-+      return this.get("koishi", false)?.config ?? this.fiber?.config;
++      return this.get("koishi")?.config ?? this.fiber?.config;
 +    }
 +  });
-+  ctx.accessor("collect", {
++  services.accessor("collect", {
 +    get() {
 +      const self = this;
 +      return (_name, dispose) => kCollect(self, dispose);
 +    }
 +  });
-+  ctx.accessor("scope", {
++  services.accessor("scope", {
 +    get() {
 +      return this.fiber;
 +    }
 +  });
 +  // Cordis 3 resolved ctx.<service> against a global service set; cordis 4 only
 +  // resolves provisions of the accessing fiber's ancestors and declared injects.
-+  // Restore the global lookup so koishi internals (ctx.model, ctx.bots,
-+  // ctx.permissions, ...) work on every fiber regardless of inject declarations.
-+  ctx.events.on("internal/get", (self, name, error, next) => self.get(name, false) ?? next());
++  // Restore the global lookup (with std:* fallback for legacy names) so koishi
++  // internals (ctx.model, ctx.bots, ctx.permissions, ...) work on every fiber.
++  services.on("get", (self, name, error, next) => {
++    const value = self.get(name);
++    if (value !== void 0) return value;
++    if (Object.hasOwn(KOISHI_STD_MAP, name)) {
++      const stdValue = self.get(KOISHI_STD_MAP[name]);
++      if (stdValue !== void 0) return stdValue;
++    }
++    return next();
++  });
 +  // Mount satori and minato as direct service constructions rather than plugin
 +  // fibers: ctx.plugin applies asynchronously, but koishi internals touch
 +  // ctx.model and ctx.component during construction. Providing them on this
 +  // fiber also makes them reachable through locate() for every koishi plugin.
-+  if (!ctx.get("satori", false)) new satori.Satori(ctx);
-+  ctx.mixin("$processor", ["match", "middleware"]);
-+  ctx.mixin("$filter", [
++  if (!ctx.get("satori")) new satori.Satori(ctx);
++  services.mixin("$processor", ["match", "middleware"]);
++  services.mixin("$filter", [
 +    "any",
 +    "never",
 +    "union",
@@ -1111,23 +1243,23 @@ index b99cd02..63ca3a9 100644
 +    "platform",
 +    "private"
 +  ]);
-+  ctx.mixin("$commander", ["command"]);
++  services.mixin("$commander", ["command"]);
 +  ctx.provide("$filter", new FilterService(ctx));
 +  ctx.provide("schema", new SchemaService(ctx));
 +  ctx.provide("$processor", new Processor(ctx));
-+  const i18n = ctx.get("i18n", false);
++  const i18n = ctx.get("i18n");
 +  if (i18n) i18n.locales = LocaleTree.from(config.i18n.locales);
 +  else ctx.provide("i18n", new I18n(ctx, config.i18n));
 +  ctx.provide("$commander", new Commander(ctx, config));
-+  // chatluna: `http`/`server` come from @cordisjs/plugin-http and
-+  // @cordisjs/plugin-server mounted by the host, `model` from the manifest's
-+  // @cordisjs/plugin-database (the Koishi service injects it), and
-+  // `permissions` from @chatluna/permission instead of koishi's own implementations.
++  // chatluna: `http`/`server` come from @cordisjs/http and @cordisjs/server
++  // mounted by the host, `model` from the manifest's @cordisjs/database (the
++  // Koishi service injects it), and `permissions` from @chatluna/permission
++  // instead of koishi's own implementations.
 +}
  var Context = class extends satori.Context {
    static {
      __name(this, "Context");
-@@ -2279,31 +2541,8 @@ var Context = class extends satori.Context {
+@@ -2279,31 +2560,8 @@ var Context = class extends satori.Context {
    static shadow = /* @__PURE__ */ Symbol.for("session.shadow");
    constructor(config = {}) {
      super(config);
@@ -1161,7 +1293,7 @@ index b99cd02..63ca3a9 100644
    }
    /** @deprecated use `ctx.root` instead */
    get app() {
-@@ -2313,25 +2552,6 @@ var Context = class extends satori.Context {
+@@ -2313,45 +2571,43 @@ var Context = class extends satori.Context {
    get options() {
      return this.root.config;
    }
@@ -1187,7 +1319,8 @@ index b99cd02..63ca3a9 100644
    before(name, listener, append = false) {
      const seg = name.split("/");
      seg[seg.length - 1] = "before-" + seg[seg.length - 1];
-@@ -2339,19 +2559,36 @@ var Context = class extends satori.Context {
+-    return this.on(seg.join("/"), listener, !append);
++    return this.on(seg.join("/"), listener, { prepend: !append });
    }
  };
  var Koishi = class extends cordis.Service {
@@ -1201,7 +1334,7 @@ index b99cd02..63ca3a9 100644
 +    return Context.Config;
 +  }
 +  get commander() {
-+    return this.ctx.get("$commander", false);
++    return this.ctx.get("$commander");
 +  }
 +  constructor(ctx, config = {}) {
 +    super(ctx, "koishi");
@@ -1231,7 +1364,7 @@ index b99cd02..63ca3a9 100644
  };
  ((Context3) => {
    Context3.Config = Schema5.intersect([
-@@ -2399,12 +2636,15 @@ var Service3 = class extends satori.Service {
+@@ -2399,12 +2655,15 @@ var Service3 = class extends satori.Service {
      this.ctx = new Context();
    }
  };
@@ -1247,7 +1380,7 @@ index b99cd02..63ca3a9 100644
    Context as App,
    Argv,
    Bot3 as Bot,
-@@ -2426,6 +2666,7 @@ export {
+@@ -2426,6 +2685,7 @@ export {
    Schema6 as Schema,
    SchemaService,
    Service3 as Service,
@@ -1255,8 +1388,16 @@ index b99cd02..63ca3a9 100644
    SessionError,
    SharedCache,
    Universal5 as Universal,
+@@ -2433,7 +2693,6 @@ export {
+   createMatch,
+   defineConfig,
+   h6 as h,
+-  resolveConfig,
+   segment,
+   version,
+   z
 diff --git a/package.json b/package.json
-index 7775412..0d49847 100644
+index 7775412..67e54fa 100644
 --- a/package.json
 +++ b/package.json
 @@ -2,7 +2,7 @@
@@ -1273,11 +1414,11 @@ index 7775412..0d49847 100644
      "@koishijs/utils": "^7.2.1",
      "@satorijs/core": "^4.6.0",
 -    "cordis": "^3.18.1",
-+    "cordis": "^4.0.0-rc.8",
++    "cordis": "^4.0.0-rc.16",
      "cosmokit": "^1.8.1",
      "fastest-levenshtein": "^1.0.16",
 -    "minato": "^3.7.0"
-+    "@cordisjs/plugin-database": "4.1.1"
++    "@cordisjs/database": "^4.2.0"
 +  },
 +  "exports": {
 +    ".": {

@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
-import { Context, Logger } from 'cordis'
-import { Http } from '@cordisjs/plugin-http'
+import { Context } from 'cordis'
+import { Http } from '@cordisjs/http'
+import LoggerService, { Logger } from '@cordisjs/logger'
 import { h, Satori } from '@satorijs/core'
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms))
@@ -54,16 +55,18 @@ const base = `http://127.0.0.1:${server.address().port}`
 
 const root = new Context()
 const problems = []
-root.logger.exporter({
+root.plugin(LoggerService)
+root.plugin(Http)
+root.plugin(Satori)
+await tick()
+root['std:logger'].exporter({
   colors: 0,
   export: (message) => {
     if (message.type === 'warn' || message.type === 'error') problems.push(`${message.name}: ${Logger.format({ colors: 0 }, message)}`)
   }
 })
-root.plugin(Http)
-root.plugin(Satori)
 // bots.qq.com is fixed in the adapter; answer it here.
-root.on('http/fetch', async (url, init, config, next) => {
+root['std:http'].on('fetch', async (url, init, config, next) => {
   if (url.host !== 'bots.qq.com') return next()
   return new Response(JSON.stringify({ access_token: 'token-1', expires_in: '7200' }), { headers: { 'content-type': 'application/json' } })
 }, { prepend: true })
@@ -74,7 +77,7 @@ await tick()
 // v2-mirror#14: adapter-satori starts on ready and joins relative URLs onto its endpoint.
 const satori = root.plugin(await load('@satorijs/adapter-satori'), { endpoint: base, token: 't' })
 await tick(300)
-assert.equal(satori.state, 2, 'adapter-satori fiber is active')
+assert.equal(satori.state, 'ACTIVE', 'adapter-satori fiber is active')
 const onebot = root.bots.find((bot) => bot.platform === 'onebot')
 assert.ok(onebot, 'adapter-satori bot logged in')
 assert.deepEqual(messages, ['onebot:hello'])
@@ -87,7 +90,7 @@ const qq = root.plugin(await load('@satorijs/adapter-qq'), {
   id: '123', secret: 's', type: 'public', endpoint: base + '/', gatewayUrl: base.replace('http', 'ws') + '/gateway', intents: 1 << 25
 })
 await tick(500)
-assert.equal(qq.state, 2, 'adapter-qq fiber is active')
+assert.equal(qq.state, 'ACTIVE', 'adapter-qq fiber is active')
 const qqbot = root.bots.find((bot) => bot.platform === 'qq')
 assert.ok(qqbot, 'qq bot created')
 assert.equal(qqbot.status, 1, 'qq bot online')

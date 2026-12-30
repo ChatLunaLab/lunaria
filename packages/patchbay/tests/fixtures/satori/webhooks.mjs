@@ -1,12 +1,13 @@
-// Drives the Koa-style webhook routes of several adapters through @cordisjs/plugin-server 1.x.
+// Drives the Koa-style webhook routes of several adapters through @cordisjs/server 2.x.
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { createServer } from 'node:http'
 import WebSocket from 'ws'
-import { Context, Logger } from 'cordis'
-import { Http } from '@cordisjs/plugin-http'
-import Server from '@cordisjs/plugin-server'
-import Timer from '@cordisjs/plugin-timer'
+import { Context } from 'cordis'
+import { Http } from '@cordisjs/http'
+import LoggerService, { Logger } from '@cordisjs/logger'
+import Server from '@cordisjs/server'
+import Timer from '@cordisjs/timer'
 import { Satori } from '@satorijs/core'
 
 const tick = (ms = 50) => new Promise((r) => setTimeout(r, ms))
@@ -24,21 +25,22 @@ await new Promise((r) => onebotApi.listen(0, r))
 
 const root = new Context()
 // Importing koishi makes `session` events consult `ctx.filter`, which a Koishi app would provide.
-root.provide('filter')
-root.set('filter', () => true)
+root.provide('filter', () => true)
 const problems = []
-root.logger.exporter({
+root.plugin(LoggerService)
+root.plugin(Http)
+root.plugin(Server, { host: '127.0.0.1', port: 0, publicUrl: 'https://bot.example' })
+root.plugin(Timer)
+root.plugin(Satori)
+await tick()
+root['std:logger'].exporter({
   colors: 0,
   export: (message) => {
     if (message.type === 'warn' || message.type === 'error') problems.push(`${message.name}: ${Logger.format({ colors: 0 }, message)}`)
   }
 })
-root.plugin(Http)
-root.plugin(Server, { host: '127.0.0.1', port: 0, baseUrl: 'https://bot.example' })
-root.plugin(Timer)
-root.plugin(Satori)
 const platform = []
-root.on('http/fetch', async (url, init, config, next) => {
+root['std:http'].on('fetch', async (url, init, config, next) => {
   if (url.hostname === '127.0.0.1') return next()
   platform.push({ url: url.href, body: init.body })
   const json = (value) => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })
@@ -55,7 +57,7 @@ root.on('http/fetch', async (url, init, config, next) => {
 const messages = []
 root.on('message', (session) => messages.push(`${session.platform}:${session.content}`))
 await tick()
-const base = `http://127.0.0.1:${root.server.port}`
+const base = `http://127.0.0.1:${root['std:server'].port}`
 const post = (path, body, headers = {}) => fetch(base + path, {
   method: 'POST',
   headers: { 'content-type': 'application/json', ...headers },

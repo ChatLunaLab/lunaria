@@ -62,13 +62,13 @@ test('pnpm: overrides and patchedDependencies land in pnpm-workspace.yaml, comme
 })
 
 test('npm: overrides, direct dependencies pinned to the same spec, postinstall appended once', () => {
-  const dir = project({ dependencies: { koishi: '^4.18.0', cordis: '^4.0.0-rc.12' }, scripts: { postinstall: 'echo hi' } })
+  const dir = project({ dependencies: { koishi: '^4.18.0', cordis: '^4.0.0-rc.16' }, scripts: { postinstall: 'echo hi' } })
   sync(dir, { pm: 'npm' })
   sync(dir, { pm: 'npm' })
   const pkg = readJson(join(dir, 'package.json'))
   assert.deepEqual(pkg.overrides?.['koishi'], { '.': `npm:@koishijs/core@${koishi.version}`, ...koishi.dependencies })
   assert.equal(pkg.dependencies?.['koishi'], `npm:@koishijs/core@${koishi.version}`)
-  assert.equal(pkg.dependencies?.['cordis'], '^4.0.0-rc.12')
+  assert.equal(pkg.dependencies?.['cordis'], '^4.0.0-rc.16')
   assert.equal(pkg.scripts?.['postinstall'], 'echo hi && patchbay apply')
   const satori = manifest.patches.find((entry) => entry.name === '@satorijs/core')!
   assert.deepEqual(pkg.overrides?.['@satorijs/core'], { '.': satori.version, ...satori.dependencies })

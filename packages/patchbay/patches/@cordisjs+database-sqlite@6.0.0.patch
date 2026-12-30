@@ -1,0 +1,94 @@
+diff --git a/lib/index.d.ts b/lib/index.d.ts
+index 34df313..6ee6090 100644
+--- a/lib/index.d.ts
++++ b/lib/index.d.ts
+@@ -49,6 +49,7 @@ export declare class SQLiteDriver extends Driver<SQLiteDriver.Config> {
+ export declare namespace SQLiteDriver {
+     interface Config {
+         path: string;
++        journalMode?: 'wal' | 'delete';
+     }
+     const Config: z<Config>;
+ }
+diff --git a/lib/index.js b/lib/index.js
+index cca10e4..f142789 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -279,7 +279,7 @@ var SQLiteDriver = class extends (_a = Driver2) {
+       }));
+     }
+     if (!columns.length) {
+-      this.ctx.logger?.info("auto creating table %C", table);
++      this.ctx.get("std:logger")?.info("auto creating table %C", table);
+       this._run(`CREATE TABLE ${escapeId2(table)} (${[...columnDefs, ...indexDefs].join(", ")})`);
+     } else if (shouldMigrate) {
+       for (const { name, type, notnull, pk, dflt_value: value } of columns) {
+@@ -293,7 +293,7 @@ var SQLiteDriver = class extends (_a = Driver2) {
+       }
+       const temp = table + "_temp";
+       const fields = Object.keys(mapping).map(escapeId2).join(", ");
+-      this.ctx.logger?.info("auto migrating table %C", table);
++      this.ctx.get("std:logger")?.info("auto migrating table %C", table);
+       this._run(`CREATE TABLE ${escapeId2(temp)} (${[...columnDefs, ...indexDefs].join(", ")})`);
+       try {
+         this._run(`INSERT INTO ${escapeId2(temp)} SELECT ${fields} FROM ${escapeId2(table)}`);
+@@ -304,7 +304,7 @@ var SQLiteDriver = class extends (_a = Driver2) {
+       }
+       this._run(`ALTER TABLE ${escapeId2(temp)} RENAME TO ${escapeId2(table)}`);
+     } else if (alter.length) {
+-      this.ctx.logger?.info("auto updating table %C", table);
++      this.ctx.get("std:logger")?.info("auto updating table %C", table);
+       for (const def of alter) {
+         this._run(`ALTER TABLE ${escapeId2(table)} ${def}`);
+       }
+@@ -312,7 +312,7 @@ var SQLiteDriver = class extends (_a = Driver2) {
+     if (dropKeys) return;
+     dropKeys = [];
+     await this.migrate(table, {
+-      error: this.ctx.logger?.warn,
++      error: (err) => this.ctx.get("std:logger")?.warn(err),
+       before: /* @__PURE__ */ __name((keys) => keys.every((key) => columns.some(({ name }) => name === key)), "before"),
+       after: /* @__PURE__ */ __name((keys) => dropKeys.push(...keys), "after"),
+       finalize: /* @__PURE__ */ __name(() => {
+@@ -329,6 +329,18 @@ var SQLiteDriver = class extends (_a = Driver2) {
+     }
+     const { DatabaseSync } = await import("node:sqlite");
+     this.db = new DatabaseSync(this.path);
++    const mode = this.path === ":memory:" ? "memory" : this.config.journalMode ?? "wal";
++    try {
++      const journal = this.db.prepare(`PRAGMA journal_mode = ${mode}`).get()?.journal_mode;
++      this.db.exec("PRAGMA synchronous = FULL");
++      const synchronous = this.db.prepare("PRAGMA synchronous").get()?.synchronous;
++      if (journal !== mode || synchronous !== 2) {
++        throw new Error(`SQLite refused journal mode ${mode} or synchronous=FULL`);
++      }
++    } catch (error) {
++      this.db?.close();
++      throw error;
++    }
+     this.db.function("regexp", (pattern, str) => +new RegExp(pattern).test(str));
+     this.db.function("regexp2", (pattern, str, flags) => +new RegExp(pattern, flags).test(str));
+     this.db.function("json_array_contains", (array, value) => +JSON.parse(array).includes(JSON.parse(value)));
+@@ -381,10 +393,10 @@ var SQLiteDriver = class extends (_a = Driver2) {
+     try {
+       const stmt = this.db.prepare(sql);
+       const result = callback(stmt);
+-      this.ctx.logger?.debug("> %s", sql, params);
++      this.ctx.get("std:logger")?.debug("> %s", sql, params);
+       return result;
+     } catch (e) {
+-      this.ctx.logger?.warn("> %s", sql, params);
++      this.ctx.get("std:logger")?.warn("> %s", sql, params);
+       throw e;
+     }
+   }
+@@ -627,7 +639,8 @@ SQLiteDriver = __decorateElement(_init, 0, "SQLiteDriver", _SQLiteDriver_decorat
+ __runInitializers(_init, 1, SQLiteDriver);
+ ((SQLiteDriver2) => {
+   SQLiteDriver2.Config = z.object({
+-    path: z.string().role("path").required().description("The path of the database file. `:memory:` creates an in-memory database.")
++    path: z.string().role("path").required().description("The path of the database file. `:memory:` creates an in-memory database."),
++    journalMode: z.union(["wal", "delete"]).default("wal").description("Use WAL on local disks and delete on network filesystems. SQLite runs on the main thread; use PostgreSQL for concurrent load.")
+   });
+ })(SQLiteDriver || (SQLiteDriver = {}));
+ var index_default = SQLiteDriver;

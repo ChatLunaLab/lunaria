@@ -14,17 +14,31 @@ function writeShim(dir: string, name: string, code: string): void {
   writeFileSync(join(pkgDir, 'index.js'), code)
 }
 
-test('@cordisjs/plugin-http: WebSocket enforces a 5s close deadline for silent peers, preserves graceful close, proxies and hooks', { timeout: 30_000 }, (t) => {
+test('@cordisjs/http: WebSocket enforces a 5s close deadline for silent peers, preserves graceful close, proxies and hooks', { timeout: 30_000 }, (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'patchbay-http-ws-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const target = join(dir, 'pkg')
   mkdirSync(target)
-  const archive = execFileSync('npm', ['pack', '@cordisjs/plugin-http@1.5.2', '--pack-destination', dir, '--silent'], { encoding: 'utf8' }).trim()
+  const archive = execFileSync('npm', ['pack', '@cordisjs/http@2.0.0-rc.2', '--pack-destination', dir, '--silent'], { encoding: 'utf8' }).trim()
   execFileSync('tar', ['-xzf', join(dir, archive), '-C', target, '--strip-components=1'])
-  applyPatchText(target, readFileSync(patchPath({ name: '@cordisjs/plugin-http', version: '1.5.2' }), 'utf8'))
+  applyPatchText(target, readFileSync(patchPath({ name: '@cordisjs/http', version: '2.0.0-rc.2' }), 'utf8'))
 
   writeShim(target, 'cordis', `
     const resolveIntercept = Symbol('resolveIntercept')
+    export class EventEmitter {
+      static mixin(proto, prop, methods) {
+        for (const m of methods) {
+          proto[m] = function (...args) { return this[prop][m](...args) }
+        }
+      }
+      constructor(ctx) { this.ctx = ctx }
+      on() { return () => {} }
+      cascade(_self, event, ...args) {
+        const next = args.pop()
+        if (event === 'websocket' && this.ctx._customHook) return this.ctx._customHook(...args, next)
+        return next()
+      }
+    }
     export class Service {
       static invoke = Symbol('invoke')
       static extend = Symbol('extend')
@@ -73,19 +87,14 @@ test('@cordisjs/plugin-http: WebSocket enforces a 5s close deadline for silent p
       })
     }
 
-    let customHook
     const effects = []
     const ctx = {
-      on: () => () => {},
+      _customHook: undefined,
+      get: () => undefined,
       effect(fn) {
         const dispose = fn()
         effects.push(dispose)
         return () => { const i = effects.indexOf(dispose); if (i >= 0) effects.splice(i, 1) }
-      },
-      logger: () => ({ debug() {}, warn() {}, error() {} }),
-      waterfall(_self, event, url, init, config, next) {
-        if (event === 'http/websocket' && customHook) return customHook(url, init, config, next)
-        return next()
       }
     }
     const client = new Http(ctx, {})
@@ -123,10 +132,10 @@ test('@cordisjs/plugin-http: WebSocket enforces a 5s close deadline for silent p
       assert.equal(res2.wasClean, true)
       assert.ok(Date.now() - t2 < 2000)
 
-      // 3. Custom http/websocket hook returning a ws-like socket with .terminate() is terminated on deadline.
+      // 3. Custom websocket hook returning a ws-like socket with .terminate() is terminated on deadline.
       let terminated = false
       let closeListener
-      customHook = () => ({
+      ctx._customHook = () => ({
         readyState: 1,
         close() { this.readyState = 2 },
         terminate() { terminated = true; this.readyState = 3; closeListener?.() },

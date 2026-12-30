@@ -25,7 +25,7 @@ Commit `.patchbay/` together with the config `sync` writes. Run `patchbay sync` 
 Every patched package is pinned to its patched version, along with these aliases:
 
 - `koishi` → `@koishijs/core`
-- `minato` → `@cordisjs/plugin-database`
+- `minato` → `@cordisjs/database`
 
 A plugin that later installs one of them gets the patched build.
 

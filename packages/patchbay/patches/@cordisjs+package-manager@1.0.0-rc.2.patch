@@ -1,0 +1,309 @@
+diff --git a/lib/agent.d.ts b/lib/agent.d.ts
+index 8eb917c..f6c48d2 100644
+--- a/lib/agent.d.ts
++++ b/lib/agent.d.ts
+@@ -1,7 +1,7 @@
+ import { Env } from './process.ts';
+ import { InstallState } from './state.ts';
+-export type AgentName = 'npm' | 'pnpm' | 'yarn';
+-export type AgentKind = 'npm' | 'pnpm' | 'yarn-classic' | 'yarn-berry';
++export type AgentName = 'npm' | 'pnpm' | 'yarn' | 'bun';
++export type AgentKind = 'npm' | 'pnpm' | 'yarn-classic' | 'yarn-berry' | 'bun';
+ /**
+  * The layout of `node_modules`. A hoisted layout installs packages in place,
+  * while an isolated layout installs registry packages in a store entry and
+@@ -16,6 +16,7 @@
+     spec: string;
+     version: string;
+     executable: string;
++    execArgs?: string[];
+     layout: AgentLayout;
+ }
+ /** A detected layout and the reader of its install state. */
+diff --git a/lib/index.d.ts b/lib/index.d.ts
+index e708580..382f2b1 100644
+--- a/lib/index.d.ts
++++ b/lib/index.d.ts
+@@ -6,6 +6,7 @@
+ export type { AgentInfo, AgentKind, AgentLayout, AgentName } from './agent.ts';
+ export type { DependencyChanges } from './manifest.ts';
+ export type { InstallState, PackageChange, PackageState, StateDiff } from './state.ts';
++export { RunError } from './process.ts';
+ declare module 'cordis' {
+     interface Context {
+         /**
+@@ -25,7 +26,7 @@
+     /** Services required by `PackageManager`. */
+     static inject: string[];
+     /** the real path of the nearest directory with a `package.json` from `ctx.std.fs.baseUrl` */
+-    protected root: string;
++    readonly root: string;
+     private _queue;
+     constructor(ctx: Context, 
+     /**
+@@ -60,6 +61,18 @@
+     interface InstallOptions {
+         /** Abort signal to cancel installation before or during package manager execution. */
+         signal?: AbortSignal;
++        /** Abort signal to cancel recovery after a failed installation. */
++        recoverSignal?: AbortSignal;
++        /** Inactivity timeout for this installation, in milliseconds. */
++        timeout?: number;
++        /** Extra environment variables merged into the package manager process environment. */
++        env?: Record<string, string | undefined>;
++        /** Stream stdout and stderr chunks emitted by the package manager process. */
++        onOutput?: (chunk: string, stream: 'stdout' | 'stderr') => void;
++        /** Whether a lockfile must exist before installing (defaults to `true`). */
++        requireLockfile?: boolean;
++        /** Hook invoked after `package.json` is written and before the package manager runs. */
++        beforeInstall?: (root: string, agent: AgentInfo) => void | Promise<void>;
+     }
+     interface InstallResult extends StateDiff {
+         /** Metadata for the package manager that performed the installation. */
+diff --git a/lib/index.js b/lib/index.js
+index 1caf444..0b16279 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -68,13 +68,15 @@
+ }
+ __name(which, "which");
+ var RunError = class extends Error {
+-  constructor(message, output, code) {
++  constructor(message, output, code, timedOut = false) {
+     super(message);
+     this.output = output;
+     this.code = code;
++    this.timedOut = timedOut;
+   }
+   output;
+   code;
++  timedOut;
+   static {
+     __name(this, "RunError");
+   }
+@@ -151,22 +153,22 @@
+       if (!timeout) return;
+       clearTimeout(timer);
+       timer = setTimeout(() => {
+-        terminate(new RunError(`${file} produced no output for ${timeout}ms`, output));
++        terminate(new RunError(`${file} produced no output for ${timeout}ms`, output, void 0, true));
+       }, timeout);
+     }, "refresh");
+     const onAbort = /* @__PURE__ */ __name(() => terminate(signal.reason), "onAbort");
+     signal?.addEventListener("abort", onAbort, { once: true });
+     refresh();
+-    const append = /* @__PURE__ */ __name((chunk) => {
++    const append = /* @__PURE__ */ __name((chunk, stream) => {
+       output = (output + chunk).slice(-limit);
+-      onOutput?.(chunk);
++      onOutput?.(chunk, stream);
+       refresh();
+     }, "append");
+     child.stdout.setEncoding("utf8").on("data", (chunk) => {
+       stdout = (stdout + chunk).slice(-limit);
+-      append(chunk);
++      append(chunk, "stdout");
+     });
+-    child.stderr.setEncoding("utf8").on("data", append);
++    child.stderr.setEncoding("utf8").on("data", (chunk) => append(chunk, "stderr"));
+     child.on("error", (error) => {
+       failure ??= error;
+       if (child.pid === void 0) {
+@@ -899,8 +901,10 @@
+     readText(resolve6(root, "yarn.lock"))
+   ]);
+   if (!text) return state;
+-  const integrity = JSON.parse(text);
+-  const versions = parseLockVersions(lockText ?? "");
++  return readHoistedState(root, JSON.parse(text), parseLockVersions(lockText ?? ""));
++}
++async function readHoistedState(root, integrity = {}, versions = new Map()) {
++  const state = new Map();
+   const locate = await createLocator(root);
+   const resolved = /* @__PURE__ */ new Map();
+   const localNames = new Set(integrity.linkedModules ?? []);
+@@ -963,8 +967,12 @@
+ __name(readYarnClassicState, "readYarnClassicState");
+ 
+ // src/agent.ts
++function runAgent(info, args, options) {
++  return run(info.executable, [...info.execArgs ?? [], ...args], options);
++}
++__name(runAgent, "runAgent");
+ async function getConfig(info, root, env, key) {
+-  const { stdout } = await run(info.executable, ["config", "get", key], { cwd: root, env, timeout: 6e4 });
++  const { stdout } = await runAgent(info, ["config", "get", key], { cwd: root, env, timeout: 6e4 });
+   return stdout.trim().split(/\r?\n/).pop()?.trim();
+ }
+ __name(getConfig, "getConfig");
+@@ -975,7 +983,7 @@
+ }
+ __name(selectOption, "selectOption");
+ async function getYarnClassicLayout(info, root, env, manifest) {
+-  const { stdout } = await run(info.executable, ["config", "list", "--json"], { cwd: root, env, timeout: 6e4 });
++  const { stdout } = await runAgent(info, ["config", "list", "--json"], { cwd: root, env, timeout: 6e4 });
+   const [yarnrc = {}, npmrc = {}] = stdout.split(/\r?\n/).flatMap((line) => {
+     try {
+       const data = JSON.parse(line);
+@@ -1082,30 +1090,72 @@
+       const installStatePath = resolve7(root, await getConfig(info, root, env, "installStatePath") || ".yarn/install-state.gz");
+       return { name: "isolated", readState: /* @__PURE__ */ __name((root2) => readYarnBerryIsolatedState(root2, installStatePath), "readState") };
+     }
++  },
++  "bun": {
++    installArgs: ["install"],
++    recoverArgs: ["install", "--frozen-lockfile"],
++    lockfiles: ["bun.lock", "bun.lockb"],
++    restoredFiles: ["bunfig.toml"],
++    async detectLayout() {
++      return { name: "hoisted", readState: readHoistedState };
++    }
+   }
+ };
++async function resolveYarnPath(root) {
++  const text = await readText(resolve7(root, ".yarnrc.yml"));
++  if (!text) return;
++  try {
++    const parsed = parse2(text);
++    if (typeof parsed?.yarnPath !== "string" || !parsed.yarnPath) return;
++    const candidate = resolve7(root, parsed.yarnPath);
++    if (existsSync(candidate)) return candidate;
++  } catch {
++  }
++}
++__name(resolveYarnPath, "resolveYarnPath");
++function inferAgentName(root) {
++  if (existsSync(resolve7(root, "bun.lock")) || existsSync(resolve7(root, "bun.lockb"))) return "bun";
++  if (existsSync(resolve7(root, "pnpm-lock.yaml"))) return "pnpm";
++  if (existsSync(resolve7(root, "yarn.lock")) || existsSync(resolve7(root, ".yarnrc.yml"))) return "yarn";
++  if (existsSync(resolve7(root, "package-lock.json")) || existsSync(resolve7(root, "npm-shrinkwrap.json"))) return "npm";
++  const ua = process.env.npm_config_user_agent?.split(" ")[0]?.split("/")[0];
++  if (ua === "npm" || ua === "pnpm" || ua === "yarn" || ua === "bun") return ua;
++  return "npm";
++}
++__name(inferAgentName, "inferAgentName");
++async function resolveExecutable(name, root, env) {
++  if (name === "yarn") {
++    const release = await resolveYarnPath(root);
++    if (release) return { executable: process.execPath, execArgs: [release] };
++  }
++  const direct = which(name, env);
++  if (direct) return { executable: direct, execArgs: [] };
++  if (name === "yarn" || name === "pnpm") {
++    const corepack = which("corepack", env);
++    if (corepack) return { executable: corepack, execArgs: [name] };
++  }
++  throw new Error(`${name} is not found in PATH`);
++}
++__name(resolveExecutable, "resolveExecutable");
+ async function detectAgent(root, env) {
+   const manifestPath = resolve7(root, "package.json");
+   const manifest = JSON.parse(await readFile3(manifestPath, "utf8"));
+-  const spec = manifest.packageManager;
+-  if (typeof spec !== "string") {
+-    throw new Error(`${manifestPath} has no "packageManager" field`);
+-  }
+-  const capture = /^(npm|pnpm|yarn)@(\d+)\.\d+\.\d+(?:[-+].*)?$/.exec(spec);
+-  if (!capture) {
+-    throw new Error(`unsupported "packageManager" field "${spec}", expected npm, pnpm or yarn with an exact version`);
+-  }
+-  const name = capture[1];
+-  const major = +capture[2];
+-  const executable = which(name, env);
+-  if (!executable) throw new Error(`${name} is not found in PATH`);
+-  const { stdout } = await run(executable, ["--version"], { cwd: root, env, timeout: 6e4 });
++  const rawSpec = typeof manifest.packageManager === "string" ? manifest.packageManager.trim() : void 0;
++  const name = rawSpec ? rawSpec.split("@")[0] : inferAgentName(root);
++  if (!["npm", "pnpm", "yarn", "bun"].includes(name)) {
++    throw new Error('unsupported "packageManager" field "' + rawSpec + '"');
++  }
++  const exact = rawSpec?.match(/@(\d+)\.\d+\.\d+(?:[-+].*)?$/);
++  const { executable, execArgs } = await resolveExecutable(name, root, env);
++  const { stdout } = await run(executable, [...execArgs, "--version"], { cwd: root, env, timeout: 6e4 });
+   const version = stdout.trim().split(/\r?\n/).pop().trim();
+-  if (+version.split(".")[0] !== major) {
+-    throw new Error(`${executable} reports version ${version}, which does not match "${spec}"`);
+-  }
++  const major = +version.split(".")[0];
++  if (exact && major !== +exact[1]) {
++    throw new Error(`${executable} reports version ${version}, which does not match "${rawSpec}"`);
++  }
++  const spec = rawSpec ?? `${name}@${version}`;
+   const kind = name !== "yarn" ? name : major === 1 ? "yarn-classic" : "yarn-berry";
+-  const partial = { kind, name, spec, version, executable };
++  const partial = { kind, name, spec, version, executable, execArgs };
+   const adapter = adapters[kind];
+   const layout = await adapter.detectLayout(partial, root, env, manifest);
+   return { info: { ...partial, layout: layout.name }, adapter, readState: /* @__PURE__ */ __name(() => layout.readState(root), "readState") };
+@@ -1270,8 +1320,15 @@
+     options.signal?.throwIfAborted();
+     const root = this.root;
+     const env = createEnv();
++    if (options.env) {
++      for (const [key, value] of Object.entries(options.env)) {
++        if (value === void 0) delete env[key];
++        else env[key] = value;
++      }
++    }
+     const { info: agent, adapter, readState } = await detectAgent(root, env);
+-    if (!adapter.lockfiles.some((file) => existsSync2(resolve9(root, file)))) {
++    const hasLockfile = adapter.lockfiles.some((file) => existsSync2(resolve9(root, file)));
++    if ((options.requireLockfile ?? true) && !hasLockfile) {
+       throw new Error(`${root} has no lockfile, expected ${adapter.lockfiles.join(" or ")}`);
+     }
+     const manifestPath = resolve9(root, "package.json");
+@@ -1283,17 +1340,21 @@
+     const runOptions = {
+       cwd: root,
+       env,
+-      timeout: this.config.timeout,
+-      onOutput: /* @__PURE__ */ __name((chunk) => this.ctx.get("std:logger")?.debug(chunk.trimEnd()), "onOutput")
++      timeout: options.timeout ?? this.config.timeout,
++      onOutput: /* @__PURE__ */ __name((chunk, stream) => {
++        this.ctx.get("std:logger")?.debug(chunk.trimEnd());
++        options.onOutput?.(chunk, stream);
++      }, "onOutput")
+     };
+     try {
+       await writeFile2(manifestPath, stringifyManifest(applyChanges(manifest, changes), original));
+-      await run(agent.executable, adapter.installArgs, { ...runOptions, signal: options.signal });
++      await options.beforeInstall?.(root, agent);
++      await runAgent(agent, adapter.installArgs, { ...runOptions, signal: options.signal });
+       return { agent, ...diffState(root, before, await readState()) };
+     } catch (error) {
+       try {
+         await backup.restore();
+-        await run(agent.executable, adapter.recoverArgs, runOptions);
++        if (hasLockfile) await runAgent(agent, adapter.recoverArgs, { ...runOptions, signal: options.recoverSignal });
+       } catch (recoverError) {
+         throw new AggregateError([error, recoverError], "installation failed, and node_modules could not be restored from the lockfile");
+       }
+@@ -1308,5 +1369,6 @@
+ })(PackageManager || (PackageManager = {}));
+ var index_default = PackageManager;
+ export {
++  RunError,
+   index_default as default
+ };
+diff --git a/lib/process.d.ts b/lib/process.d.ts
+index 1758552..0aae122 100644
+--- a/lib/process.d.ts
++++ b/lib/process.d.ts
+@@ -8,7 +8,7 @@
+     timeout?: number;
+     /** The maximum number of characters retained of the combined output. */
+     limit?: number;
+-    onOutput?: (chunk: string) => void;
++    onOutput?: (chunk: string, stream: 'stdout' | 'stderr') => void;
+ }
+ export interface RunResult {
+     stdout: string;
+@@ -18,6 +18,7 @@
+ export declare class RunError extends Error {
+     output: string;
+     code?: number | null | undefined;
+-    constructor(message: string, output: string, code?: number | null | undefined);
++    timedOut: boolean;
++    constructor(message: string, output: string, code?: number | null | undefined, timedOut?: boolean);
+ }
+ export declare function run(file: string, args: string[], options: RunOptions): Promise<RunResult>;

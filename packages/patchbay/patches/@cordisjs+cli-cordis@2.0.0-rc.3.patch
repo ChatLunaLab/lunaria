@@ -1,0 +1,39 @@
+diff --git a/lib/worker/index.d.ts b/lib/worker/index.d.ts
+index 6cba6d8..962f172 100644
+--- a/lib/worker/index.d.ts
++++ b/lib/worker/index.d.ts
+@@ -8,6 +8,8 @@ export interface Config {
+     execArgv?: string[];
+     /** Entry configuration path passed to `@cordisjs/include`. */
+     path: string;
++    /** Override/extend the root include config (e.g. inject `patches` to enable a group). */
++    include?: Record<string, unknown>;
+     /** Daemon supervision options. */
+     daemon: DaemonConfig;
+     /** Spec components loaded before the entry configuration. */
+diff --git a/lib/worker/index.js b/lib/worker/index.js
+index a7a40c5..549e2c4 100644
+--- a/lib/worker/index.js
++++ b/lib/worker/index.js
+@@ -85,12 +85,18 @@ async function start(config) {
+       await hosted.use(Spec, item);
+     }
+   }
+-  await ctx.use(Include, {
++  if (config.daemon.enabled) {
++    await ctx.use(daemon_default, config.daemon);
++  }
++  const include = await ctx.use(Include, {
+     path: config.path,
+-    logger: true
++    logger: true,
++    ...config.include
+   });
+   if (config.daemon.enabled) {
+-    await ctx.use(daemon_default, config.daemon);
++    await include.settle().catch(() => {
++    });
++    process.send?.({ type: "ready" }, () => {});
+   }
+ }
+ __name(start, "start");

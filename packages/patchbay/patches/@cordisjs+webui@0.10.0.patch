@@ -1,0 +1,139 @@
+diff --git a/lib/base/index.js b/lib/base/index.js
+index 5ec4f22..81f50c4 100644
+--- a/lib/base/index.js
++++ b/lib/base/index.js
+@@ -31,7 +31,7 @@ var Client = class {
+     const { type, body } = JSON.parse(data.data.toString());
+     const listener = this.ctx.webui.listeners[type];
+     if (!listener) {
+-      this.ctx.logger.info("receive unknown message:", type, body);
++      this.ctx.get("std:logger")?.info("receive unknown message:", type, body);
+       return;
+     }
+     return listener.call(this, body);
+@@ -87,7 +87,7 @@ var Entry = class {
+       try {
+         await Promise.all([this._loadManifest(), this._resolvePath()]);
+       } catch (e) {
+-        this.ctx.logger.error(e);
++        this.ctx.get("std:logger")?.error(e);
+         return;
+       }
+     }
+@@ -101,7 +101,7 @@ var Entry = class {
+     try {
+       await this._loadManifest();
+     } catch (e) {
+-      this.ctx.logger.error(e);
++      this.ctx.get("std:logger")?.error(e);
+       return;
+     }
+     if (this._disposed) return;
+@@ -183,7 +183,7 @@ var Entry = class {
+         methods: extractMethods(this.data)
+       };
+     } catch (e) {
+-      this.ctx.logger.error(e);
++      this.ctx.get("std:logger")?.error(e);
+     }
+   }
+ };
+diff --git a/lib/index.js b/lib/index.js
+index 67a8c75..64eb4a4 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -210,7 +210,7 @@ var NodeWebUI = class extends (_a = WebUI) {
+     if (this.config.open && !loader?.envData.clientCount && !process.env.CORDIS_AGENT) {
+       open(target);
+     }
+-    this.ctx.logger.info("webui is available at %C", target);
++    this.ctx.get("std:logger")?.info("webui is available at %C", target);
+   }
+   getEntryFiles(entry) {
+     if (this.config.devMode && entry.files.source) {
+@@ -234,7 +234,7 @@ var NodeWebUI = class extends (_a = WebUI) {
+     if (!url.startsWith("file:") || !hmr?.config.watch.enabled || !fs) return;
+     fs.watch(url).on("change", () => {
+       const path = relative(hmr.baseDir, fileURLToPath(url));
+-      this.ctx.logger("hmr").info("reload webui entry manifest at %C", path);
++      this.ctx.get("std:logger")?.("hmr").info("reload webui entry manifest at %C", path);
+       entry.refreshManifest();
+     });
+   }
+@@ -272,7 +272,7 @@ var NodeWebUI = class extends (_a = WebUI) {
+           const filename2 = resolve(prodBase, "..", file);
+           if (![".js", ".mjs"].includes(extname(file))) {
+             const response = await fetchFile(pathToFileURL(filename2), {}, {
+-              onError: this.ctx.logger.warn
++              onError: (e) => this.ctx.get("std:logger")?.warn(e)
+             });
+             if (response.status === 200) {
+               response.headers.set("cache-control", IMMUTABLE);
+@@ -295,7 +295,7 @@ var NodeWebUI = class extends (_a = WebUI) {
+         return;
+       }
+       const fileResponse = await fetchFile(pathToFileURL(filename), {}, {
+-        onError: this.ctx.logger.warn
++        onError: (e) => this.ctx.get("std:logger")?.warn(e)
+       });
+       if (fileResponse.status !== 404) {
+         if (!this.config.devMode && fileResponse.status === 200) {
+@@ -351,7 +351,7 @@ var NodeWebUI = class extends (_a = WebUI) {
+         this._warnedAliases.add(key);
+         const baseDir = fileURLToPath(this.ctx.std.fs.baseUrl);
+         const path = relative(baseDir, filename);
+-        this.ctx.logger.warn(`dependency '%s' is deprecated, use '%s' instead (in %C)`, n, target, path);
++        this.ctx.get("std:logger")?.warn(`dependency '%s' is deprecated, use '%s' instead (in %C)`, n, target, path);
+       }
+       const resolved = `${this.config.uiPath}/-/vendors/${target}`;
+       output += source.slice(lastIndex, start) + (imp.type === "dynamic" ? JSON.stringify(resolved) : resolved);
+@@ -376,8 +376,8 @@ var NodeWebUI = class extends (_a = WebUI) {
+   async createVite() {
+     const { cacheDir } = this.config;
+     const { createServer } = await import("@cordisjs/client/lib");
+-    const logger = this.ctx.logger("vite");
+-    const hmrLogger = this.ctx.logger("vite:hmr");
++    const logger = this.ctx.get("std:logger")?.("vite");
++    const hmrLogger = this.ctx.get("std:logger")?.("vite:hmr");
+     const baseDir = fileURLToPath(this.ctx.std.fs.baseUrl);
+     const ansiRegex = /\x1B\[[0-9;]*m/g;
+     const loggedWarnings = /* @__PURE__ */ new Set();
+@@ -392,24 +392,24 @@ var NodeWebUI = class extends (_a = WebUI) {
+             const abs = file.startsWith("/@fs") ? file.slice(4) : resolve(this.root, file.replace(/^\//, ""));
+             return relative(baseDir, abs);
+           });
+-          hmrLogger.info("update %s", files.join(", "));
++          hmrLogger?.info("update %s", files.join(", "));
+           return;
+         }
+-        logger.info(message);
++        logger?.info(message);
+       }, "info"),
+       warn: /* @__PURE__ */ __name((message) => {
+         customLogger.hasWarned = true;
+-        logger.warn(message);
++        logger?.warn(message);
+       }, "warn"),
+       warnOnce: /* @__PURE__ */ __name((message) => {
+         if (loggedWarnings.has(message)) return;
+         loggedWarnings.add(message);
+         customLogger.hasWarned = true;
+-        logger.warn(message);
++        logger?.warn(message);
+       }, "warnOnce"),
+       error: /* @__PURE__ */ __name((message, options) => {
+         if (options?.error) loggedErrors.add(options.error);
+-        logger.error(message);
++        logger?.error(message);
+       }, "error"),
+       clearScreen: /* @__PURE__ */ __name(() => {
+       }, "clearScreen"),
+@@ -463,7 +463,7 @@ var NodeWebUI = class extends (_a = WebUI) {
+             self._warnedAliases.add(key);
+             if (importer) {
+               const path = relative(baseDir, importer);
+-              self.ctx.logger.warn(`dependency '%s' is deprecated, use '%s' instead (in %C)`, id, target, path);
++              self.ctx.get("std:logger")?.warn(`dependency '%s' is deprecated, use '%s' instead (in %C)`, id, target, path);
+             }
+           }
+           return this.resolve(target, importer, { skipSelf: true, ...options });

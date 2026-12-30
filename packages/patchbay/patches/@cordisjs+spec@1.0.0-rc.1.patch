@@ -1,0 +1,50 @@
+diff --git a/lib/index.d.ts b/lib/index.d.ts
+index 3e1bf72..075c347 100644
+--- a/lib/index.d.ts
++++ b/lib/index.d.ts
+@@ -8,6 +8,11 @@
+ export type { Importer } from './import.ts';
+ declare module 'cordis' {
+     interface Context {
++        /** Optional document conversion at the validation and component write-back boundaries. */
++        'spec:transform': {
++            read(spec: Spec, config: unknown): unknown;
++            write(spec: Spec, config: unknown): unknown;
++        };
+         /**
+          * The nearest `Spec` instance of this context.
+          * `Spec` is a thenable, so awaiting it or returning it from an async function settles with its declaration.
+diff --git a/lib/index.js b/lib/index.js
+index c5904ea..022a1eb 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -328,7 +328,7 @@
+     fiber.update(config).catch((error) => {
+       this._pendingConfigs.delete(config);
+       if (!UpdateSupersededError.is(error) && !FiberError.is(error)) {
+-        this.spec.host.ctx.get("std:logger")?.error(error);
++        if (Object.is(this._latestConfig, config) && this._getFiber() === fiber) this._fail(error);
+       }
+     });
+   }
+@@ -457,7 +457,9 @@
+         const isDeclared = Object.is(config, self._latestConfig);
+         const locate = isDeclared ? spec["_locate"] : void 0;
+         try {
+-          return await validate(interpolate(evalCtx, config, ["config"], locate, spec["_getStack"]));
++          const value = interpolate(evalCtx, config, ["config"], locate, spec["_getStack"]);
++          const transform = evalCtx.get("spec:transform");
++          return await validate(transform ? transform.read(spec, value) : value);
+         } catch (error) {
+           if (isDeclared && Object.is(config, self._latestConfig) && ValidationError.is(error)) self._traceValidation(error);
+           throw error;
+@@ -468,7 +470,8 @@
+         if (spec["_innerFiber"] !== this || this.isDisposed || !canUpdate(this.parent.fiber)) return;
+         const schema = this.runtime?.Config;
+         const simplified = typeof schema?.["simplify"] === "function" ? schema["simplify"](config) : config;
+-        return self._commit({ config: simplified });
++        const transform = evalCtx.get("spec:transform");
++        return self._commit({ config: transform ? transform.write(spec, simplified) : simplified });
+       },
+       dispose() {
+         self._report("unload", this);

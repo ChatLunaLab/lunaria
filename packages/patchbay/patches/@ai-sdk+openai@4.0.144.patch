@@ -1,0 +1,140 @@
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 5a91cc2..3944281 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -95,7 +95,9 @@ type OpenAIImageModelGenerationOptions = InferSchema<typeof openaiImageModelGene
+ declare const openaiImageModelEditOptions: import("@ai-sdk/provider-utils").LazySchema<{
+   quality?: "auto" | "hd" | "high" | "low" | "max" | "medium" | "standard" | "xhigh" | undefined;
+   background?: "auto" | "opaque" | "transparent" | undefined;
+-  outputFormat?: "jpeg" | "png" | "svg" | "webp" | undefined;
++  outputFormat?: "gif" | "jpeg" | "png" | "svg" | "webp" | undefined;
++  frameCount?: number | undefined;
++  frameDurationMs?: number | undefined;
+   svg?: {
+     model?: string | undefined;
+     reasoning?: {
+diff --git a/dist/index.js b/dist/index.js
+index f4163cc..4087be5 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -5526,6 +5526,15 @@ const openaiImageModelGenerationOptions = lazySchema(() => zodSchema(z.object(op
+ * these options under their own providerOptions key.
+ */
+ const openaiImageModelEditOptionsShape = () => baseImageModelOptionsObject().extend({
++	outputFormat: z.enum([
++		"png",
++		"jpeg",
++		"webp",
++		"gif",
++		"svg"
++	]).optional(),
++	frameCount: z.number().int().min(2).max(64).optional(),
++	frameDurationMs: z.number().int().min(20).max(2e3).optional(),
+ 	/**
+ 	* Fidelity of the output image(s) to the input image(s).
+ 	*/
+@@ -5622,6 +5631,8 @@ var OpenAIImageModel = class OpenAIImageModel {
+ 					quality: openaiOptions.quality,
+ 					background: openaiOptions.background,
+ 					output_format: openaiOptions.outputFormat,
++					frame_count: openaiOptions.frameCount,
++					frame_duration_ms: openaiOptions.frameDurationMs,
+ 					output_compression: openaiOptions.outputCompression,
+ 					complexity: openaiOptions.complexity,
+ 					"svg[model]": openaiOptions.svg?.model,
+diff --git a/dist/internal/index.d.ts b/dist/internal/index.d.ts
+index 070258e..a59f09c 100644
+--- a/dist/internal/index.d.ts
++++ b/dist/internal/index.d.ts
+@@ -123,11 +123,14 @@ export declare const openaiImageModelEditOptionsShape: () => {
+     transparent: "transparent";
+   }>>;
+   outputFormat: z.ZodOptional<z.ZodEnum<{
++    gif: "gif";
+     jpeg: "jpeg";
+     png: "png";
+     svg: "svg";
+     webp: "webp";
+   }>>;
++  frameCount: z.ZodOptional<z.ZodNumber>;
++  frameDurationMs: z.ZodOptional<z.ZodNumber>;
+   svg: z.ZodOptional<z.ZodObject<{
+     model: z.ZodOptional<z.ZodString>;
+     reasoning: z.ZodOptional<z.ZodObject<{
+@@ -163,7 +166,9 @@ export declare const openaiImageModelEditOptionsShape: () => {
+ export declare const openaiImageModelEditOptions: import("@ai-sdk/provider-utils").LazySchema<{
+   quality?: "auto" | "hd" | "high" | "low" | "max" | "medium" | "standard" | "xhigh" | undefined;
+   background?: "auto" | "opaque" | "transparent" | undefined;
+-  outputFormat?: "jpeg" | "png" | "svg" | "webp" | undefined;
++  outputFormat?: "gif" | "jpeg" | "png" | "svg" | "webp" | undefined;
++  frameCount?: number | undefined;
++  frameDurationMs?: number | undefined;
+   svg?: {
+     model?: string | undefined;
+     reasoning?: {
+diff --git a/dist/internal/index.js b/dist/internal/index.js
+index c5507b4..928edfd 100644
+--- a/dist/internal/index.js
++++ b/dist/internal/index.js
+@@ -4750,6 +4750,15 @@ const openaiImageModelGenerationOptions = lazySchema(() => zodSchema(z.object(op
+ * these options under their own providerOptions key.
+ */
+ const openaiImageModelEditOptionsShape = () => baseImageModelOptionsObject().extend({
++	outputFormat: z.enum([
++		"png",
++		"jpeg",
++		"webp",
++		"gif",
++		"svg"
++	]).optional(),
++	frameCount: z.number().int().min(2).max(64).optional(),
++	frameDurationMs: z.number().int().min(20).max(2e3).optional(),
+ 	/**
+ 	* Fidelity of the output image(s) to the input image(s).
+ 	*/
+@@ -4846,6 +4855,8 @@ var OpenAIImageModel = class OpenAIImageModel {
+ 					quality: openaiOptions.quality,
+ 					background: openaiOptions.background,
+ 					output_format: openaiOptions.outputFormat,
++					frame_count: openaiOptions.frameCount,
++					frame_duration_ms: openaiOptions.frameDurationMs,
+ 					output_compression: openaiOptions.outputCompression,
+ 					complexity: openaiOptions.complexity,
+ 					"svg[model]": openaiOptions.svg?.model,
+diff --git a/src/image/openai-image-model-options.ts b/src/image/openai-image-model-options.ts
+index 57ab82d..ce17190 100644
+--- a/src/image/openai-image-model-options.ts
++++ b/src/image/openai-image-model-options.ts
+@@ -183,6 +183,10 @@ export type OpenAIImageModelGenerationOptions = InferSchema<
+  */
+ export const openaiImageModelEditOptionsShape = () =>
+   baseImageModelOptionsObject().extend({
++    outputFormat: z.enum(['png', 'jpeg', 'webp', 'gif', 'svg']).optional(),
++    frameCount: z.number().int().min(2).max(64).optional(),
++    frameDurationMs: z.number().int().min(20).max(2000).optional(),
++
+     /**
+      * Fidelity of the output image(s) to the input image(s).
+      */
+diff --git a/src/image/openai-image-model.ts b/src/image/openai-image-model.ts
+index 4578e6f..1e5c981 100644
+--- a/src/image/openai-image-model.ts
++++ b/src/image/openai-image-model.ts
+@@ -198,6 +198,8 @@ export class OpenAIImageModel implements ImageModelV4 {
+           quality: openaiOptions.quality,
+           background: openaiOptions.background,
+           output_format: openaiOptions.outputFormat,
++          frame_count: openaiOptions.frameCount,
++          frame_duration_ms: openaiOptions.frameDurationMs,
+           output_compression: openaiOptions.outputCompression,
+           complexity: openaiOptions.complexity,
+           'svg[model]': openaiOptions.svg?.model,
+@@ -459,6 +461,8 @@ type OpenAIImageEditInput = {
+   quality?: OpenAIImageModelEditOptions['quality'];
+   background?: OpenAIImageModelEditOptions['background'];
+   output_format?: OpenAIImageModelEditOptions['outputFormat'];
++  frame_count?: OpenAIImageModelEditOptions['frameCount'];
++  frame_duration_ms?: OpenAIImageModelEditOptions['frameDurationMs'];
+   output_compression?: OpenAIImageModelEditOptions['outputCompression'];
+   complexity?: OpenAIImageModelEditOptions['complexity'];
+   'svg[model]'?: string;

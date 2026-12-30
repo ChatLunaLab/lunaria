@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { Context } from 'cordis'
-import { Http } from '@cordisjs/plugin-http'
+import { Http, HttpError } from '@cordisjs/http'
 import { Satori, Bot } from '@satorijs/core'
 
 const server = createServer((req, res) => {
@@ -28,7 +28,7 @@ const shaped = root.plugin({ name: 'shaped', inject: { required: ['http'], optio
   log.push(['shaped', ctx.server, !!ctx.satori])
 } })
 await tick()
-assert.equal(shaped.state, 2, 'shaped inject plugin activates')
+assert.equal(shaped.state, 'ACTIVE', 'shaped inject plugin activates')
 assert.deepEqual(log.shift(), ['shaped', undefined, true])
 
 // 2. ready / dispose
@@ -56,24 +56,24 @@ class TestBot extends Bot {
 }
 const bot = root.plugin(TestBot, { endpoint: base + '/api/' })
 await tick()
-assert.equal(bot.state, 2, 'bot activates')
+assert.equal(bot.state, 'ACTIVE', 'bot activates')
 assert.deepEqual(log.shift(), ['bot', 'function', 'function'])
 const instance = root.bots[0]
 assert.deepEqual(await instance.http.post('/v1/message.create', { a: 1 }), { path: '/api/v1/message.create', method: 'POST', body: '{"a":1}' })
 const response = await instance.client()(base + '/x', { method: 'PUT' })
 assert.equal(response.status, 200)
 assert.equal(response.data.method, 'PUT')
-await assert.rejects(instance.client()(base + '/missing'), (e) => Http.Error.is(e) && e.response.status === 404 && e.response.data.error === 'nope')
+await assert.rejects(instance.client()(base + '/missing'), (e) => HttpError.is(e) && e.response.status === 404 && e.response.data.error === 'nope')
 assert.equal((await instance.client()(base + '/missing', { validateStatus: () => true })).status, 404)
 const file = await instance.client().file('data:image/png;base64,aGk=')
 assert.equal(file.mime, 'image/png'); assert.equal(file.filename, 'file.png'); assert.equal(Buffer.from(file.data).toString(), 'hi')
 assert.equal(await instance.client().isLocal('http://127.0.0.1:1/'), true)
 assert.equal(await instance.client().isLocal('https://1.1.1.1/'), false)
-assert.equal(instance.client().isError(new Http.Error('x')), true)
+assert.equal(instance.client().isError(new HttpError('x')), true)
 
-// 4. Plain plugins keep the plugin-http client
-root.plugin({ name: 'plain', inject: ['http'], async apply(ctx) {
-  const raw = await ctx.http(base + '/missing')
+// 4. Plain plugins keep the @cordisjs/http client
+root.plugin({ name: 'plain', inject: ['std:http'], async apply(ctx) {
+  const raw = await ctx['std:http'](base + '/missing')
   log.push(['plain', typeof raw.json === 'function' && !('data' in raw), raw.status])
 } })
 await tick(100)

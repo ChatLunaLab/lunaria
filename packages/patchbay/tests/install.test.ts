@@ -37,7 +37,7 @@ function project(packageManager?: string): string {
     name: 'fixture',
     private: true,
     packageManager,
-    dependencies: { '@cordisjs/plugin-http': '^1.5.0', minato: '^3.0.0' },
+    dependencies: { '@cordisjs/http': '^2.0.0-rc.1', minato: '^3.0.0' },
     devDependencies: { '@chatluna/patchbay': `file:${tarball}` }
   }
   writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg, null, 2))
@@ -49,8 +49,8 @@ function run(dir: string, command: string, args: string[]): string {
 }
 
 function assertPatched(dir: string): void {
-  assert.match(readFileSync(join(dir, 'node_modules/@cordisjs/plugin-http/lib/index.js'), 'utf8'), /\[this\[Service\.resolveIntercept\]\(\), this\.config, init\]/)
-  // `minato` is aliased to the patched @cordisjs/plugin-database.
+  assert.match(readFileSync(join(dir, 'node_modules/@cordisjs/http/lib/index.js'), 'utf8'), /\[this\.config, this\[Service\.resolveIntercept\]\(\), init\]/)
+  // `minato` is aliased to the patched @cordisjs/database.
   assert.match(readFileSync(join(dir, 'node_modules/minato/lib/index.js'), 'utf8'), /if \(name === "database"\) this\.refresh\(\)/)
 }
 
@@ -87,9 +87,11 @@ describe('real installs', { timeout: 300_000 }, () => {
       private: true,
       type: 'module',
       dependencies: {
-        '@cordisjs/plugin-include': '1.2.0',
-        '@cordisjs/plugin-loader': '1.0.0-rc.9',
-        cordis: '4.0.0-rc.12'
+        '@cordisjs/fs': '2.0.0-rc.3',
+        '@cordisjs/fs-node': '1.0.0-rc.1',
+        '@cordisjs/include': '2.0.0-rc.3',
+        '@cordisjs/spec': '1.0.0-rc.1',
+        cordis: '4.0.0-rc.16'
       },
       devDependencies: { '@chatluna/patchbay': `file:${tarball}` }
     }))
@@ -107,10 +109,11 @@ describe('real installs', { timeout: 300_000 }, () => {
       private: true,
       type: 'module',
       dependencies: {
-        cordis: '4.0.0-rc.12',
-        '@cordisjs/plugin-http': '1.5.2',
-        '@cordisjs/plugin-server': '1.7.0',
-        '@cordisjs/plugin-timer': '1.1.4',
+        cordis: '4.0.0-rc.16',
+        '@cordisjs/http': '2.0.0-rc.2',
+        '@cordisjs/logger': '1.0.0-rc.0',
+        '@cordisjs/server': '2.0.0-rc.2',
+        '@cordisjs/timer': '2.0.0-rc.2',
         '@satorijs/core': '4.6.1',
         '@satorijs/adapter-satori': '1.5.1',
         '@satorijs/adapter-qq': '4.14.1',
